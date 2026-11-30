@@ -28,7 +28,7 @@ $('music-open').onclick=()=>musicTools.open();$('reader-make-sheet').onclick=()=
 const studio=createStudio({native:false,call:async()=>true,toast:followStatus,beforeRecord(){}});
 $('reader-share').onclick=async()=>{if(!current?.url)return;const url=new URL('/',location.origin);url.searchParams.set('song',current.url);try{if(navigator.share)await navigator.share({title:readerSong?.title||current.title,text:'Cùng chơi bài này trên Góc Hợp Âm',url:url.href});else{await navigator.clipboard.writeText(url.href);followStatus('Đã sao chép liên kết bài hát.')}}catch(error){if(error.name!=='AbortError')followStatus('Chưa chia sẻ được. Hãy thử lại.')}};
 $('share-site').onclick=async()=>{const url=document.querySelector('link[rel=canonical]')?.href||location.origin+'/';try{if(navigator.share)await navigator.share({title:'Góc Hợp Âm',text:'Tra hợp âm, đổi tông và tập hát cùng YouTube · NPT Duy',url});else{await navigator.clipboard.writeText(url);$('share-site').textContent='Đã sao chép liên kết ✓'}}catch{}};
-try{const raw=JSON.parse(localStorage.getItem('anh-live-favorites')||'[]');favorites=Array.isArray(raw)?raw.filter(s=>s&&valid(s.url)&&typeof s.title==='string'):[];for(const s of favorites)registry.set(s.id,s);document.body.classList.toggle('light',localStorage.getItem('goc-theme')==='light')}catch{}
+try{const raw=JSON.parse(localStorage.getItem('anh-live-favorites')||'[]');favorites=Array.isArray(raw)?raw.filter(s=>s&&valid(s.url)&&typeof s.title==='string'):[];for(const s of favorites)registry.set(s.id,s);document.body.classList.toggle('light',localStorage.getItem('goc-theme')!=='dark')}catch{}
 function pathState(){const p=new URLSearchParams();if(state.q)p.set('q',state.q);if(state.type!=='title')p.set('type',state.type);if(state.genre)p.set('genre',state.genre);if(state.mode!=='home')p.set('mode',state.mode);if(state.page)p.set('page',state.page);if(current?.url)p.set('song',current.url);history.replaceState(null,'',location.pathname+(p.size?'?'+p:'')+(current?'#bai/'+current.id:''))}
 function row(s){const saved=favorites.some(x=>x.id===s.id);return `<article class="row"><span class="song-icon" aria-hidden="true">♫</span><button class="open" data-open="${esc(s.id)}"><strong>${esc(s.title)}</strong><span class="meta">${esc([s.author,s.singer].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' · ')||'Hợp âm & lời bài hát')}</span><span class="open-label">${s.local?'Kho riêng · ':''}Mở lời & hợp âm ›</span></button><button class="row-sheet song-sheet-launch" data-song-sheet="${esc(s.id)}" aria-label="Xem bản phổ ${esc(s.title)}">▤ Sheet</button><button class="row-yt" data-listen="${esc(s.id)}" aria-label="Nghe ${esc(s.title)} cùng hợp âm">▶</button>${s.local?'':`<button class="save ${saved?'on':''}" data-save="${esc(s.id)}" aria-label="${saved?'Bỏ lưu':'Lưu'} ${esc(s.title)}" aria-pressed="${saved}">${saved?'★':'☆'}</button>`}</article>`}
 function title(){if(state.mode==='offline')return 'Bài đã tải';if(state.mode==='sheets')return 'Kho bản phổ';const g=genres.find(g=>String(g.id)===state.genre);return state.mode==='favorites'?'Bài hát yêu thích':state.q?'Kết quả cho “'+state.q+'”':g?g.name:state.mode==='latest'?'Bài mới cập nhật':state.mode==='hot'?'Bài hát thịnh hành':'Khám phá bài hát'}
@@ -173,6 +173,29 @@ function setup(data){home=data;genres=data.genres||[];data.items.forEach(s=>regi
  const artists=['Trịnh Công Sơn','Anh Bằng','Lam Phương','Ngô Thụy Miên','Phạm Duy','Hoàng Dũng','Đức Trí','Đông Thiên Đức','Trần Thiện Thanh','Vũ Thành An'];
  $('artists').innerHTML=artists.map(a=>`<button class="artist" data-artist="${esc(a)}"><div class="avatar">${esc(a.split(' ').map(x=>x[0]).slice(-2).join(''))}</div>${esc(a)}</button>`).join('');
 }
+async function refreshTrending() {
+ const host=$('popular-home-list');if(!host)return;
+ try{
+  const response=await fetch('/api/catalog?mode=hot');
+  if(!response.ok)throw new Error('hot_catalog_unavailable');
+  const data=await response.json();
+  const songs=Array.isArray(data?.items)?data.items.filter(s=>typeof s.title==='string'&&s.title.trim()&&valid(s.url)).slice(0,10):[];
+  if(!songs.length)throw new Error('hot_catalog_empty');
+  const nodes=songs.map((song,index)=>{
+   const li=document.createElement('li'),a=document.createElement('a');
+   a.href='/?song='+encodeURIComponent(valid(song.url));
+   const rank=document.createElement('span');rank.className='popular-rank';rank.textContent=String(index+1);
+   const copy=document.createElement('span');copy.className='popular-copy';
+   const title=document.createElement('strong');title.textContent=decodeEntities(song.title);
+   const author=document.createElement('small');author.textContent=decodeEntities(song.author||song.singer||'Chưa rõ tác giả');
+   copy.append(title,author);a.append(rank,copy);li.append(a);return li;
+  });
+  host.replaceChildren(...nodes);
+ }catch{
+  const item=document.createElement('li');item.textContent='Chưa tải được danh sách thịnh hành. Thử lại khi kho trực tuyến phản hồi.';
+  host.replaceChildren(item);
+ }
+}
 async function refreshHome(){try{const response=await fetch('/api/catalog?mode=home');if(!response.ok)return;const data=await response.json();if(!data.items?.length)return;setup(data);filters();if(state.mode==='home'&&!state.q&&!state.genre)draw(data)}catch{}}
 (async()=>{
  try{const response=await fetch('/catalog-seed.json');if(response.ok)setup(await response.json())}catch{}
@@ -181,6 +204,6 @@ async function refreshHome(){try{const response=await fetch('/api/catalog?mode=h
  if(state.mode!=='offline'){if(state.q)state.mode='search';else if(state.genre)state.mode='browse'}
  $('query').value=state.q;await load();
  if(shared){const id=songReferenceId(shared);if(!registry.has(id))registry.set(id,{id,url:shared,title:'Đang mở bài…',local:!!communitySongId(shared)});openSong(id)}else if(songId&&registry.has(songId))openSong(songId);
- if(navigator.onLine!==false)refreshHome();
+ if(navigator.onLine!==false){refreshHome();refreshTrending();}else{const top=$('popular-home-list');if(top)top.textContent='Đang ngoại tuyến. Danh sách thịnh hành cần kết nối mạng.';}
 })();
 })();
