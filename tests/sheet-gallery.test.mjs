@@ -30,3 +30,18 @@ test('category counts never create songs; previews allow only packaged image ass
   assert.equal(scorePreview({...scores[0], asset: 'https://example.com/fake.jpg'}), null);
   assert.equal(scorePreview({...scores[0], asset: '../unsafe.png'}), null);
 });
+
+import {execFileSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
+
+test('mobile gallery and home scripts parse and contain working controls', () => {
+  for (const file of ['public/ban-pho/library.js', 'public/live.js']) {
+    execFileSync(process.execPath, ['--check', file], {stdio: 'pipe'});
+  }
+  const html = readFileSync('public/ban-pho/index.html', 'utf8');
+  for (const id of ['scores', 'genre-options', 'trending-list', 'pagination', 'gallery-theme']) {
+    assert.ok(html.includes('id="' + id + '"'), id);
+  }
+  const route = readFileSync('app/route.ts', 'utf8');
+  assert.match(route, /popular-home-list/);
+});
