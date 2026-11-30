@@ -1,0 +1,33 @@
+name: Góc Hợp Âm web regression
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: web-regression-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    name: Unit tests and TypeScript
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Regenerate Android/iOS shared web bundle from source
+        run: node mobile/scripts/prepare-web.mjs
+      - name: Run all existing web and mobile unit tests
+        run: node --test tests/*.test.mjs
+      - name: Check TypeScript
+        run: ./node_modules/.bin/tsc --noEmit
