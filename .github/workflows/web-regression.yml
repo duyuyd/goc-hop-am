@@ -25,6 +25,8 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
+      - name: Regenerate Android/iOS shared web bundle from source
+        run: node mobile/scripts/prepare-web.mjs
       - name: Run all existing web and mobile unit tests
         run: node --test tests/*.test.mjs
       - name: Check TypeScript
