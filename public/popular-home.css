@@ -1,0 +1,60 @@
+/* Góc Hợp Âm: bright, compact mobile discovery and real trending rows */
+body.light { background: #f6f8fa !important; color: #1e2d3b !important; }
+body.light header, body.light .search-wrap { background: #fff !important; }
+body.light .search-wrap { border-bottom: 1px solid #e4ebed; }
+body.light header .brand { font-family: system-ui, sans-serif; color: #0b8495 !important; font-weight: 850; }
+body.light header .brand::before { color: #0d8493; border-color: #99d5df; }
+body.light .search-wrap form { border-radius: 30px !important; background: #fff !important; border: 1px solid #dde7e9 !important; }
+body.light .search-wrap input { color: #23313f !important; }
+body.light .search-wrap form button { border-radius: 26px !important; background: #0e8a9b !important; color: white !important; }
+body.light .hero { border: 0 !important; background: #fff !important; padding: 16px 19px 20px !important; border-radius: 18px !important; }
+body.light .hero h1 { font-family: system-ui, sans-serif !important; font-weight: 850 !important; color: #182e3c !important; }
+body.light .hero .badge { background: #e7f6f7 !important; color: #167f8c !important; }
+body.light .hero p { color: #426477 !important; }
+body.light .music-launch { border-radius: 17px !important; background: #e6f7fa !important; border-color: #c4e8ed !important; box-shadow: none !important; color: #214656 !important; }
+body.light .music-launch p { color: #507889 !important; }
+body.light .music-launch #music-open, body.light .music-launch button { border-radius: 10px !important; background: #098999 !important; color: white !important; }
+body.light .guest-ad { background: #fff !important; border-color: #e4e9ec !important; color: #3c5562 !important; }
+body.light #popular-home { background: #fff; }
+.popular-home {
+  margin: 22px 0 27px; padding: 19px 22px; border: 1px solid #dce9ee;
+  border-radius: 21px; background: #192b39; color: inherit;
+  box-shadow: 0 3px 16px #162f3c08;
+}
+.popular-heading { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding-bottom: 15px; }
+.popular-heading h2 { font-size: 22px; margin: 5px 0 2px; }
+.popular-heading p { margin: 0; font-size: 12px; color: #748996; }
+.popular-heading a { white-space: nowrap; font-size: 13px; color: #148998; font-weight: 800; }
+#popular-home-list { list-style: none; margin: 0; padding: 0; }
+#popular-home-list li a {
+ display: flex; align-items: center; gap: 16px; width: 100%; min-height: 74px;
+ color: inherit; padding: 10px 3px; border-top: 1px solid #dfe9ed; text-decoration: none;
+}
+#popular-home-list .popular-rank {
+ flex: 0 0 39px; display: grid; place-items: center; height: 39px;
+ background: #eef3f6; color: #667886; border-radius: 10px; font-weight: 850; font-size: 17px;
+}
+#popular-home-list li:nth-child(1) .popular-rank { color: white; background: #ef573d; }
+#popular-home-list li:nth-child(2) .popular-rank { color: white; background: #f6a12e; }
+#popular-home-list li:nth-child(3) .popular-rank { color: white; background: #32a5c1; }
+#popular-home-list .popular-copy { min-width: 0; }
+#popular-home-list .popular-copy strong { display: block; font-size: 15px; line-height: 1.45; color: inherit; }
+#popular-home-list .popular-copy small { display: block; font-size: 12px; color: #788992; }
+#popular-home-list li a:hover, #popular-home-list li a:focus-visible { color: #0a8593; }
+body:not(.light) .popular-heading p, body:not(.light) #popular-home-list .popular-copy small { color: #bed0de; }
+body:not(.light) #popular-home-list li a { border-color: #314858; }
+@media (min-width: 760px) {
+  #popular-home-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; }
+}
+@media (max-width: 650px) {
+  body.light main { padding: 16px 15px; }
+  body.light .hero { padding: 13px 15px 17px !important; }
+  body.light .hero h1 { font-size: 28px !important; margin: 10px 0 !important; }
+  body.light .hero small { font-size: 11px; }
+  body.light .search-wrap { padding: 0 0 8px; }
+  body.light header { padding: 13px 16px; }
+  .popular-home { padding: 14px 15px; margin: 19px 0; }
+  .popular-heading h2 { font-size: 19px; }
+  #popular-home-list li a { gap: 13px; min-height: 67px; }
+  #popular-home-list .popular-copy strong { font-size: 14px; }
+}

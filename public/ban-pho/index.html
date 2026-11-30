@@ -10,16 +10,22 @@
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/music-tools.css?v=145">
   <link rel="stylesheet" href="/ban-pho/library.css?v=3">
+  <link rel="stylesheet" href="/ban-pho/gallery.css?v=1">
 </head>
 <body>
   <header class="masthead">
     <a class="brand" href="/">Góc Hợp Âm</a>
-    <a class="return" href="/sheet/?genre=nhac-tre">Nhạc trẻ</a>
+    <nav class="gallery-nav" aria-label="Điều hướng">
+      <a href="/" aria-label="Trang chủ">⌂ Trang chủ</a>
+      <a class="nav-feature" href="/?mode=favorites">☆ Đã lưu</a>
+      <button id="gallery-theme" type="button" aria-label="Bật giao diện tối" aria-pressed="false">☾</button>
+    </nav>
   </header>
   <main>
     <section class="intro" aria-labelledby="title">
       <span class="eyebrow">GÓC HỢP ÂM · NPT DUY</span>
-      <h1 id="title">Kho bản phổ mở</h1>
+      <h1 id="title">Sheet nhạc & bản phổ</h1>
+      <p>Thư viện bản phổ có nguồn rõ ràng · Xem PDF, ảnh nốt nhạc và MusicXML trên điện thoại.</p>
       <div class="library-actions">
         <a href="/?mode=sheets">Bản phổ theo bài hát</a>
         <button id="mo-pdf" type="button">Mở PDF trên máy</button>
@@ -43,10 +49,22 @@
         </label>
       </div>
     </section>
+    <details class="gallery-categories" id="genre-panel">
+      <summary>Thể loại sheet nhạc</summary>
+      <div id="genre-options" role="group" aria-label="Lọc theo thể loại đã có dữ liệu"></div>
+    </details>
     <section class="results" aria-labelledby="results-title">
       <div class="list-head">
         <h2 id="results-title">Danh sách bản phổ</h2>
         <p id="count" role="status" aria-live="polite">Đang tải danh mục…</p>
+      </div>
+      <div class="gallery-sort" aria-label="Sắp xếp bản phổ">
+        <p>Ảnh nốt nhạc chỉ hiện khi có tệp ảnh thực; PDF và MusicXML mở trong bộ đọc.</p>
+        <div class="gallery-sort-buttons" role="group" aria-label="Chọn cách sắp xếp">
+          <button type="button" data-sort="catalog" aria-pressed="true">Danh mục</button>
+          <button type="button" data-sort="az" aria-pressed="false">A–Z</button>
+          <button type="button" data-sort="za" aria-pressed="false">Z–A</button>
+        </div>
       </div>
       <ul id="scores" aria-label="Bản phổ"></ul>
       <nav id="pagination" aria-label="Trang kết quả" hidden>
@@ -54,6 +72,11 @@
         <span id="page"></span>
         <button id="next" type="button">Trang sau →</button>
       </nav>
+    </section>
+    <section class="gallery-trending" aria-labelledby="trending-title">
+      <h2 id="trending-title">↗ Mọi người hay xem</h2>
+      <p>10 bài đầu trong danh sách hợp âm thịnh hành hiện có · mở bằng trình đọc Góc Hợp Âm.</p>
+      <ol id="trending-list" aria-live="polite"><li>Đang tải danh sách bài hát…</li></ol>
     </section>
   </main>
   <dialog id="viewer" class="score-viewer" aria-labelledby="score-title">
@@ -84,6 +107,6 @@
     </div>
     <div id="local-score-pdf"></div>
   </dialog>
-  <script type="module" src="/ban-pho/library.js?v=5"></script>
+  <script type="module" src="/ban-pho/library.js?v=6"></script>
 </body>
 </html>
