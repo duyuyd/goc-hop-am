@@ -200,7 +200,13 @@ function render() {
     details.append(heading, author, footer);
     button.append(preview, details);
     button.onclick = () => openScore(score);
-    li.append(button);
+    li.className = 'gallery-card';
+    const chordLink = document.createElement('a');
+    chordLink.className = 'score-chord-link';
+    chordLink.href = '/?q=' + encodeURIComponent(score.title) + '&type=title';
+    chordLink.textContent = '♫ Tra hợp âm';
+    chordLink.setAttribute('aria-label', 'Tìm hợp âm bài ' + score.title + ' trên Góc Hợp Âm');
+    li.append(button, chordLink);
     return li;
   });
   if (!rows.length) {
