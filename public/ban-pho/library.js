@@ -1,5 +1,7 @@
 import {foldText} from '../text.js';
 import {createSongSheet} from '../mobile/song-sheet.js?v=145';
+import {songUrl} from '../mobile/logic.js';
+import {filterScores, galleryPage, genreCounts, scorePreview} from './gallery-core.mjs';
 
 const byId = id => document.getElementById(id);
 const format = count => count.toLocaleString('vi-VN');
@@ -20,6 +22,7 @@ const openScorePages = {
 const normalize = value => foldText(value).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const pageSize = 24;
 let items = [], filtered = [], page = 0, selected = null, xmlRequest = 0, xmlEngine;
+let activeGenre = '', activeSort = 'catalog';
 const scorePath = score => '/api/open-sheet?' + new URLSearchParams({id: score.id});
 const pdfReader = createSongSheet({
   host: pdfHost, getSong: () => selected, rawPdf: true,
@@ -140,53 +143,193 @@ viewer.onclose = () => {
   selected = null;
 };
 
+function fileKind(format) {
+  return format === 'pdf' ? 'PDF' : format === 'mxl' ? 'MusicXML' : 'ẢNH';
+}
+function sourceLabel(source) {
+  return {commons: 'Bản phổ tiếng Việt', mutopia: 'Mutopia',
+    lieder: 'Thanh nhạc', quartets: 'Tứ tấu', orchestra: 'Tổng phổ'}[source] || 'Bản phổ';
+}
 function render() {
-  const rows = filtered.slice(page * pageSize, (page + 1) * pageSize).map(score => {
+  const pagination = galleryPage(filtered, page, pageSize);
+  page = pagination.page;
+  const rows = pagination.rows.map(score => {
     const li = document.createElement('li');
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'score';
+    button.setAttribute('aria-label', 'Mở bản phổ ' + score.title + ' · ' + fileKind(score.format));
+    const preview = document.createElement('span');
+    preview.className = 'score-preview';
+    const asset = scorePreview(score);
+    if (asset) {
+      const img = document.createElement('img');
+      img.src = asset; img.alt = 'Ảnh bản phổ gốc: ' + score.title;
+      img.loading = 'lazy'; img.decoding = 'async';
+      preview.append(img);
+    } else {
+      const blank = document.createElement('span');
+      blank.className = 'score-preview-empty';
+      const icon = document.createElement('span');
+      icon.className = 'score-document-icon';
+      icon.textContent = '▤';
+      icon.setAttribute('aria-hidden', 'true');
+      const hint = document.createElement('span');
+      hint.textContent = 'Mở ' + fileKind(score.format) + ' để xem bản gốc';
+      blank.append(icon, hint); preview.append(blank);
+    }
+    const badge = document.createElement('span');
+    badge.className = 'badge ' + (score.format === 'mxl' ? 'format-mxl' : score.format === 'pdf' ? 'format-pdf' : 'format-image');
+    badge.textContent = fileKind(score.format);
+    preview.append(badge);
+    const details = document.createElement('span');
+    details.className = 'score-info';
     const heading = document.createElement('span');
     heading.className = 'score-title';
     heading.textContent = score.title;
-    const details = document.createElement('span');
-    details.className = 'score-details';
-    details.textContent = [score.author, score.opus, score.instrument].filter(Boolean).join(' · ');
-    const badge = document.createElement('span');
-    badge.className = 'badge';
-    badge.textContent = {pdf: 'PDF', mxl: 'MusicXML', png: 'Ảnh', jpg: 'Ảnh'}[score.format] || 'Bản phổ';
-    button.append(heading, details, badge);
+    const author = document.createElement('span');
+    author.className = 'score-details';
+    author.textContent = [score.author, score.instrument].filter(Boolean).join(' · ');
+    const footer = document.createElement('span');
+    footer.className = 'score-footer';
+    const origin = document.createElement('span');
+    origin.textContent = sourceLabel(score.source);
+    const cta = document.createElement('strong');
+    cta.textContent = 'Xem bản phổ';
+    footer.append(origin, cta);
+    details.append(heading, author, footer);
+    button.append(preview, details);
     button.onclick = () => openScore(score);
     li.append(button);
     return li;
   });
+  if (!rows.length) {
+    const empty = document.createElement('li');
+    empty.className = 'gallery-empty';
+    empty.textContent = 'Chưa có bản phổ phù hợp trong kho hiện tại. Thử thể loại hoặc từ khóa khác.';
+    rows.push(empty);
+  }
   byId('scores').replaceChildren(...rows);
-  byId('count').textContent = filtered.length ? format(filtered.length) + ' bản phổ' : 'Chưa tìm thấy bản phổ phù hợp.';
-  const pages = Math.ceil(filtered.length / pageSize);
-  byId('pagination').hidden = pages <= 1;
-  byId('previous').disabled = page === 0;
-  byId('next').disabled = page + 1 >= pages;
-  byId('page').textContent = (page + 1) + ' / ' + pages;
+  byId('count').textContent = filtered.length ? format(filtered.length) + ' bản phổ có trong danh mục' : 'Không có bản phổ khớp bộ lọc.';
+  const nav = byId('pagination'), previous = byId('previous'), next = byId('next'), label = byId('page');
+  nav.hidden = pagination.totalPages <= 1;
+  previous.disabled = page === 0;
+  next.disabled = page + 1 >= pagination.totalPages;
+  label.textContent = 'Trang ' + (page + 1) + ' / ' + Math.max(1, pagination.totalPages);
+  const numbered = pagination.indexes.map(index => {
+    const control = document.createElement('button');
+    control.type = 'button'; control.textContent = String(index + 1);
+    control.setAttribute('aria-label', 'Đến trang ' + (index + 1));
+    if (index === page) control.setAttribute('aria-current', 'page');
+    control.onclick = () => { page = index; render(); byId('results-title').scrollIntoView({block: 'start'}); };
+    return control;
+  });
+  nav.replaceChildren(previous, ...numbered, next, label);
+  document.querySelectorAll('[data-sort]').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.sort === activeSort));
+  });
 }
-
 function filter() {
-  const words = normalize(search.value).split(' ').filter(Boolean);
-  filtered = items.filter(score =>
-    (!collection.value || (collection.value === 'nhac-tre' ? score.genre === 'Nhạc Trẻ' :
-      collection.value === 'commons' ? score.source === 'commons' && score.genre !== 'Nhạc Trẻ' : score.source === collection.value)) &&
-      words.every(word => score.searchText.includes(word))
-  );
+  filtered = filterScores(items, {
+    query: search.value, source: collection.value, genre: activeGenre, sort: activeSort,
+  });
   page = 0;
   render();
 }
-
-search.oninput = collection.onchange = filter;
+function setupGenres() {
+  const host = byId('genre-options');
+  if (!host) return;
+  const all = [{name: '', count: items.length}, ...genreCounts(items)];
+  const buttons = all.map(({name, count}) => {
+    const control = document.createElement('button');
+    control.type = 'button';
+    control.dataset.genre = name;
+    control.dataset.selected = String(activeGenre === name);
+    control.disabled = !!name && count === 0;
+    const label = document.createElement('span');
+    label.textContent = name || 'Tất cả Sheet';
+    const number = document.createElement('span');
+    number.className = 'genre-count';
+    number.textContent = format(count);
+    control.append(label, number);
+    control.onclick = () => {
+      activeGenre = name;
+      collection.value = '';
+      search.value = '';
+      for (const button of host.querySelectorAll('[data-genre]'))
+        button.dataset.selected = String(button.dataset.genre === name);
+      filter();
+      byId('results-title').scrollIntoView({block: 'start'});
+    };
+    return control;
+  });
+  host.replaceChildren(...buttons);
+}
+function sortGallery(next) {
+  if (!['catalog', 'az', 'za'].includes(next)) return;
+  activeSort = next;
+  filter();
+}
+document.querySelectorAll('[data-sort]').forEach(button => {
+  button.onclick = () => sortGallery(button.dataset.sort);
+});
+search.oninput = collection.onchange = () => {
+  activeGenre = '';
+  setupGenres();
+  filter();
+};
 for (const [id, direction] of [['previous', -1], ['next', 1]]) {
   byId(id).onclick = () => {
     page += direction;
     render();
     byId('results-title').scrollIntoView({block: 'start'});
   };
+}
+const themeButton = byId('gallery-theme');
+function applyTheme(dark) {
+  document.body.classList.toggle('dark-library', !!dark);
+  themeButton.textContent = dark ? '☀' : '☾';
+  themeButton.setAttribute('aria-pressed', String(dark));
+  themeButton.setAttribute('aria-label', dark ? 'Bật giao diện sáng' : 'Bật giao diện tối');
+}
+try { applyTheme(localStorage.getItem('goc-gallery-theme') === 'dark'); } catch { applyTheme(false); }
+themeButton.onclick = () => {
+  const dark = !document.body.classList.contains('dark-library');
+  applyTheme(dark);
+  try { localStorage.setItem('goc-gallery-theme', dark ? 'dark' : 'light'); } catch {}
+};
+async function loadTrending() {
+  const host = byId('trending-list');
+  if (!host) return;
+  try {
+    const response = await fetch('/api/catalog?mode=hot', {headers: {Accept: 'application/json'}});
+    if (!response.ok) throw new Error('catalog_unavailable');
+    const data = await response.json();
+    const verified = Array.isArray(data?.items) ? data.items.filter(song =>
+      typeof song.title === 'string' && song.title.trim() &&
+      typeof song.url === 'string' && songUrl(song.url)
+    ).slice(0, 10) : [];
+    if (!verified.length) throw new Error('no_hot_items');
+    const rows = verified.map((song, index) => {
+      const li = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = '/?song=' + encodeURIComponent(songUrl(song.url));
+      const rank = document.createElement('span');
+      rank.className = 'rank-number'; rank.textContent = String(index + 1);
+      const title = document.createElement('span');
+      const strong = document.createElement('strong');
+      strong.textContent = song.title;
+      const author = document.createElement('small');
+      author.textContent = song.author || song.singer || 'Tác giả chưa rõ';
+      title.append(strong, author); link.append(rank, title); li.append(link);
+      return li;
+    });
+    host.replaceChildren(...rows);
+  } catch {
+    const message = document.createElement('li');
+    message.textContent = 'Chưa lấy được danh sách thịnh hành. Bạn vẫn có thể tìm bản phổ ở trên.';
+    host.replaceChildren(message);
+  }
 }
 
 async function load() {
@@ -207,9 +350,13 @@ async function load() {
     const query = new URLSearchParams(location.search);
     search.value = (query.get('q') || '').slice(0, 120);
     if ([...collection.options].some(option => option.value === query.get('source'))) collection.value = query.get('source');
+    const wantedGenre = query.get('genre');
+    if (genreCounts(items).some(entry => entry.name === wantedGenre && entry.count > 0)) activeGenre = wantedGenre;
+    setupGenres();
     filter();
   } catch {
     byId('count').textContent = 'Chưa tải được danh mục. Hãy tải lại trang.';
   }
 }
 load();
+loadTrending();
