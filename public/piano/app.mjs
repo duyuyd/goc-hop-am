@@ -279,7 +279,7 @@ async function play() {
     stopSounds();
     nextNote=indexFromTime(playPosition);
     updateEventPosition(playPosition);
-    audioOrigin=ctx.currentTime;
+    activeSpeed=speed();audioOrigin=ctx.currentTime;
     playing=true;$('play').textContent='Ⅱ Tạm dừng';
     $('play').setAttribute('aria-label','Tạm dừng MIDI');
     timer=setInterval(schedule,35);
