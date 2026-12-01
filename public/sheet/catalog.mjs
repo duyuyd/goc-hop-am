@@ -1,6 +1,6 @@
 // Optional read-only link to the existing Sites catalog (no song/PDF copying).
 // This module gracefully degrades when the Sites API blocks cross-origin requests.
-import {matchSheets,safeSourceUrl} from "./sources.mjs?v=31";
+import {matchSheets,safeSourceUrl} from "./sources.mjs?v=32";
 import {trustedPdf} from "./registry.mjs";
 export const CATALOG_ENDPOINT="/api/catalog";
 export function parseCatalog(payload){
