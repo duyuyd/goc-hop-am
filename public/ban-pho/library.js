@@ -1,5 +1,5 @@
 import {foldText} from '../text.js';
-import {createSongSheet} from '../mobile/song-sheet.js?v=145';
+import {createSongSheet} from '../mobile/song-sheet.js?v=147';
 import {songUrl} from '../mobile/logic.js';
 import {filterScores, galleryPage, genreCounts, scorePreview} from './gallery-core.mjs';
 
