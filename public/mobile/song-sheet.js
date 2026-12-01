@@ -2,22 +2,16 @@ let sourcePdfLoader;
 function loadSheetPdf(){if(globalThis.GocPdf)return Promise.resolve(globalThis.GocPdf);if(sourcePdfLoader)return sourcePdfLoader;sourcePdfLoader=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=new URL('vendor/pdf-engine.js',document.querySelector('script[src*="bundle.js"]')?.src||new URL('/mobile/bundle.js',location.href)).href;script.onload=()=>globalThis.GocPdf?resolve(globalThis.GocPdf):reject(new Error('Chưa mở được bộ đọc PDF.'));script.onerror=()=>{sourcePdfLoader=null;reject(new Error('Chưa tải được bộ đọc bản phổ.'))};document.head.append(script)});return sourcePdfLoader}
 const defaultSheetPath=song=>song?.sourceUrl?'/api/song-sheet?'+new URLSearchParams({url:song.sourceUrl}):'';
 export function createSongSheet({host,getSong,native=false,call=async()=>true,toast=()=>{},onShow=()=>{},getSheetPath=defaultSheetPath,rawPdf=false,onMetadata=()=>{}}){
- const panel=document.createElement('section');panel.className='song-sheet';panel.hidden=true;panel.innerHTML='<div class="sheet-song-head"><strong>Bản phổ của bài đang mở</strong><button data-ss="close">Thu gọn bản phổ</button></div><p class="sheet-origin">Đọc bản phổ PDF hoặc bản chụp từng trang. Tông của bản phổ có thể khác tông hợp âm bạn đang xem.</p><div class="ss-options" data-ss="options"><label>Chọn bản phổ<select data-ss="files"></select></label></div><div class="ss-actions"><button data-ss="reload">↻ Tìm lại bản phổ</button><button data-ss="previous">← Trang trước</button><span data-ss="page"></span><button data-ss="next">Trang sau →</button><button data-ss="zoom-out">−</button><button data-ss="zoom-in">＋</button><button data-ss="pdf">PDF / In</button></div><p data-ss="status" role="status" aria-live="polite"></p><div class="ss-real-score"><canvas data-ss="canvas" aria-label="Trang bản phổ PDF"></canvas><div data-ss="images" hidden></div></div><p class="ss-source" data-ss="source"></p><p><a data-ss="original" target="_blank" rel="noopener noreferrer" hidden>Trang bản phổ tại Hợp Âm Việt</a></p>';
+ const panel=document.createElement('section');panel.className='song-sheet';panel.hidden=true;panel.innerHTML='<div class="sheet-song-head"><strong>Bản phổ của bài đang mở</strong><button data-ss="close">Thu gọn bản phổ</button></div><p class="sheet-origin">Đọc bản phổ PDF hoặc bản chụp từng trang. Tông của bản phổ có thể khác tông hợp âm bạn đang xem.</p><div class="ss-options" data-ss="options"><label>Chọn bản phổ<select data-ss="files"></select></label></div><div class="ss-actions"><button data-ss="reload">↻ Tìm lại bản phổ</button><button data-ss="previous">← Trang trước</button><span data-ss="page"></span><button data-ss="next">Trang sau →</button><button data-ss="zoom-out">−</button><button data-ss="zoom-in">＋</button><button data-ss="pdf">PDF / In</button></div><p data-ss="status" role="status" aria-live="polite"></p><div class="ss-real-score"><canvas data-ss="canvas" aria-label="Trang bản phổ PDF"></canvas><div data-ss="images" hidden></div></div><p class="ss-source" data-ss="source"></p><p><a data-ss="original" href="/ban-pho/" hidden>Kho bản phổ Góc Hợp Âm</a></p>';
  host.prepend(panel);const q=name=>panel.querySelector('[data-ss="'+name+'"]');let song,documentPdf,pdfTask,page=1,zoom=1,ticket=0,renderTicket=0,rendering,local=false,imageCount=0,visibleImage=null;
  const path=()=>getSheetPath(song)+'&file='+encodeURIComponent(q('files').value||'0');
  async function api(value){const result=native?await call('api',{path:value}):await fetch(value).then(async r=>{const data=await r.json();if(!r.ok)throw new Error(data.error||'Chưa đọc được bản phổ.');return data});if(result.error)throw new Error(result.error);return result}
- function originalLink(verified=false) {
+ function originalLink() {
+  // Internal destination only. Preserve third-party provenance in song metadata.
   const link=q('original');
-  link.hidden=true;
-  if(native || !song?.sourceUrl) return;
-  let url;
-  try{url=new URL(song.sourceUrl)}catch{return}
-  if(url.origin!=='https://hopamviet.vn'||url.username||url.password||!/^\/chord\/song\/[a-z0-9-]+\/[A-Za-z0-9]+\.html$/.test(url.pathname))return;
-  url.search='';url.hash='';
-  if(verified)url.pathname=url.pathname.replace('/chord/song/','/sheet/song/');
-  link.href=url.href;
-  link.textContent=verified?'Đọc bản phổ tại Hợp Âm Việt':'Thông tin bài hát tại Hợp Âm Việt';
-  link.hidden=false;
+  link.href='/ban-pho/';
+  link.textContent='Kho bản phổ Góc Hợp Âm';
+  link.hidden=native || !song;
  }
  function status(text){q('status').textContent=text}
  function pageCount(){return documentPdf?.numPages || imageCount}
@@ -152,7 +146,10 @@ export function createSongSheet({host,getSong,native=false,call=async()=>true,to
    originalLink(meta.available || meta.code==='source-images' || !!song?.hasSheet);
    q('options').hidden=(meta.files?.length||0)<2;
    for(const file of meta.files||[]){const option=document.createElement('option');option.value=file.index;option.textContent=file.name;q('files').append(option)}
-   q('source').textContent=meta.credit||(meta.available?'Tác giả và người chép được ghi trong bản phổ.':'');
+   const credit=String(meta.credit||'');
+   q('source').textContent=/hợp\s*âm\s*việt|hopamviet\.vn/i.test(credit)
+     ?'Thông tin tác giả và người chép được giữ trong bản phổ.'
+     :credit||(meta.available?'Tác giả và người chép được ghi trong bản phổ.':'');
    if(meta.code==='source-images' && Number.isInteger(meta.imagePages) && meta.imagePages>0 && meta.imagePages<=64){
     imageCount=meta.imagePages;page=1;zoom=1;await render();return;
    }
