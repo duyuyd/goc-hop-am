@@ -108,7 +108,7 @@ public final class MainActivity extends Activity {
     web.loadUrl(LOCAL);
   }
   private WebResourceResponse blocked(){return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));}
-  private void back(){if(videoWeb!=null){closeVideo(true);return;}web.evaluateJavascript("window.GocBack ? window.GocBack() : false",value->{if(!"true".equals(value))finish();});}
+  private void back(){if(videoWeb!=null){closeVideo(true);return;}if(web.getUrl()!=null&&web.getUrl().endsWith("/piano/index.html")){web.loadUrl(LOCAL);return;}web.evaluateJavascript("window.GocBack ? window.GocBack() : false",value->{if(!"true".equals(value))finish();});}
   private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
   private void closeVideo(boolean notify){
     if(videoPorts!=null){for(WebMessagePort p:videoPorts)p.close();videoPorts=null;}
