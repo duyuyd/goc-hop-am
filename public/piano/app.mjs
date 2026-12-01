@@ -455,8 +455,8 @@ async function activate(record,parsed) {
   for (const id of ['play','stop','restart','seek','download-xml']) $(id).disabled=false;
   $('play').disabled=mode!=='listen';
   setupEvents();paintClock(0);
-  setExpected();
-  if(mode!=='follow'){remaining.clear();status('Đã mở MIDI: '+record.name);}
+  if(mode==='follow') setExpected();
+  else {expected=[];remaining.clear();status('Đã mở MIDI: '+record.name);}
   try {
     const source=midiToMusicXml(parsed);
     xmlSource=source.xml;
