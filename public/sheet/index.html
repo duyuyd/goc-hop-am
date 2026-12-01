@@ -60,7 +60,7 @@ button:hover{background:#4c3158}.empty{border:1px dashed #7d6385;padding:18px;bo
 </main>
 <script type="module">
 import {trustedPdf} from "./registry.mjs";
-import {GENRES,SHEET_SOURCES,groupSheetRecords,searchRecords,safeSourceUrl} from "./sources.mjs?v=31";
+import {GENRES,SHEET_SOURCES,groupSheetRecords,searchRecords,safeSourceUrl} from "./sources.mjs?v=32";
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
 $("q").value=(params.get("q")||"").slice(0,140);
@@ -123,5 +123,5 @@ for(const id of ["q","genre","kind","sort"])$(id).addEventListener(id==="q"?"inp
 $("search").addEventListener("submit",e=>{e.preventDefault();render()});
 render();
 </script>
-<script type="module" src="./catalog.mjs?v=32"></script>
+<script type="module" src="./catalog.mjs?v=33"></script>
 </body></html>
