@@ -100,7 +100,7 @@ public final class MainActivity extends Activity {
         String path=u.getPath();
         String name="/".equals(path)?"index.html":path==null?"":path.substring(1);
         if(!name.matches("index\\.html|bundle\\.js|app\\.css|icon\\.svg|vendor/pdf-engine\\.js|vendor/PDFJS-LICENSE\\.txt|piano/(index\\.html|app\\.mjs|midi\\.mjs|style\\.css)|ban-pho/vendor/opensheetmusicdisplay-2\\.3\\.0\\.min\\.js"))return blocked();
-        String mime=name.endsWith(".js")?"application/javascript":name.endsWith(".css")?"text/css":name.endsWith(".svg")?"image/svg+xml":"text/html";
+        String mime=(name.endsWith(".js")||name.endsWith(".mjs"))?"application/javascript":name.endsWith(".css")?"text/css":name.endsWith(".svg")?"image/svg+xml":"text/html";
         try{return new WebResourceResponse(mime,"UTF-8",200,"OK",Collections.singletonMap("Cache-Control","no-store"),getAssets().open(name));}catch(Exception e){return blocked();}
       }
     });
