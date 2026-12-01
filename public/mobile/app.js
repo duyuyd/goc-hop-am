@@ -24,6 +24,7 @@ function call(action,args={}){
   if(action==='load'){try{return Promise.resolve(localStorage.getItem(offlineSongStorageKey)||'{}')}catch(error){return Promise.reject(error)}}
   if(action==='save'){try{localStorage.setItem(offlineSongStorageKey,args.value);return Promise.resolve(true)}catch{return Promise.reject(new Error('Thiết bị không còn đủ chỗ lưu.'))}}
   if(action==='metronome'){try{args.running?webMetro(args.bpm,args.beats):stopWebMetro();return Promise.resolve(true)}catch{return Promise.reject(new Error('Chưa phát được nhịp. Hãy kiểm tra âm lượng.'))}}
+  if(action==='pianoStudio'){window.location.assign('/piano/index.html');return Promise.resolve(true)}
   if(action==='help'||action==='aiAssistant'){window.open('https://gochopam.pages.dev/'+(action==='aiAssistant'?'ai-free/index.html':'huong-dan'),'_blank','noopener');return Promise.resolve(true)}
   if(action==='share')return navigator.share?navigator.share({title:args.title,text:args.text,url:args.url}):Promise.reject(new Error('Thiết bị chưa hỗ trợ chia sẻ.'));
   return Promise.resolve(true);
