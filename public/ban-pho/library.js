@@ -23,6 +23,21 @@ const normalize = value => foldText(value).replace(/[^\p{L}\p{N}]+/gu, ' ').trim
 const pageSize = 24;
 let items = [], filtered = [], page = 0, selected = null, xmlRequest = 0, xmlEngine;
 let activeGenre = '', activeSort = 'catalog';
+function syncGalleryUrl() {
+  const url = new URL(location.href);
+  for (const key of ['q', 'source', 'genre', 'sort', 'page']) url.searchParams.delete(key);
+  if (search.value.trim()) url.searchParams.set('q', search.value.trim());
+  if (collection.value) url.searchParams.set('source', collection.value);
+  if (activeGenre) url.searchParams.set('genre', activeGenre);
+  if (activeSort !== 'catalog') url.searchParams.set('sort', activeSort);
+  if (page > 0) url.searchParams.set('page', String(page + 1));
+  history.replaceState(null, '', url.pathname + url.search + url.hash);
+}
+function showGalleryPage(nextPage) {
+  page = nextPage;
+  render();
+  byId('results-title').scrollIntoView({block: 'start'});
+}
 const scorePath = score => '/api/open-sheet?' + new URLSearchParams({id: score.id});
 const pdfReader = createSongSheet({
   host: pdfHost, getSong: () => selected, rawPdf: true,
@@ -227,13 +242,14 @@ function render() {
     control.type = 'button'; control.textContent = String(index + 1);
     control.setAttribute('aria-label', 'Đến trang ' + (index + 1));
     if (index === page) control.setAttribute('aria-current', 'page');
-    control.onclick = () => { page = index; render(); byId('results-title').scrollIntoView({block: 'start'}); };
+    control.onclick = () => showGalleryPage(index);
     return control;
   });
   nav.replaceChildren(previous, ...numbered, next, label);
   document.querySelectorAll('[data-sort]').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.sort === activeSort));
   });
+  syncGalleryUrl();
 }
 function filter() {
   filtered = filterScores(items, {
@@ -286,9 +302,7 @@ search.oninput = collection.onchange = () => {
 };
 for (const [id, direction] of [['previous', -1], ['next', 1]]) {
   byId(id).onclick = () => {
-    page += direction;
-    render();
-    byId('results-title').scrollIntoView({block: 'start'});
+    showGalleryPage(page + direction);
   };
 }
 const themeButton = byId('gallery-theme');
@@ -358,8 +372,13 @@ async function load() {
     if ([...collection.options].some(option => option.value === query.get('source'))) collection.value = query.get('source');
     const wantedGenre = query.get('genre');
     if (genreCounts(items).some(entry => entry.name === wantedGenre && entry.count > 0)) activeGenre = wantedGenre;
+    const wantedSort = query.get('sort');
+    if (['az', 'za'].includes(wantedSort)) activeSort = wantedSort;
     setupGenres();
-    filter();
+    filtered = filterScores(items, {query: search.value, source: collection.value, genre: activeGenre, sort: activeSort});
+    const requestedPage = Number(query.get('page'));
+    page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage - 1 : 0;
+    render();
   } catch {
     byId('count').textContent = 'Chưa tải được danh mục. Hãy tải lại trang.';
   }
