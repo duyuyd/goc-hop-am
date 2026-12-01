@@ -27,6 +27,12 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Regenerate Android/iOS shared web bundle from source
         run: node mobile/scripts/prepare-web.mjs
+      - name: Check offline MIDI studio syntax
+        run: |
+          node --check public/piano/app.mjs
+          node --check public/piano/midi.mjs
+          node --check public/mobile/piano/app.mjs
+          node --check public/mobile/piano/midi.mjs
       - name: Run all existing web and mobile unit tests
         run: node --test tests/*.test.mjs
       - name: Check TypeScript
