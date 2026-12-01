@@ -46,6 +46,7 @@ public final class MainActivity extends Activity {
   private static final String LOCAL = "https://app.gochopam.local/";
   private static final String API = "https://gochopam.pages.dev";
   private WebView web;
+  private ValueCallback<Uri[]> pianoFileCallback;
   private WebView printWeb;
   private String textRequest=null;
   private byte[] textOutput;
