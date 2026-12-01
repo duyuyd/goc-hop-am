@@ -93,7 +93,7 @@ public final class MainActivity extends Activity {
     web.addJavascriptInterface(new Bridge(),"GocAndroid");
     web.setWebChromeClient(new WebChromeClient(){@Override public void onPermissionRequest(android.webkit.PermissionRequest request){studio.webPermission(request);}});
     web.setWebViewClient(new WebViewClient(){
-      @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){return true;}
+      @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){Uri target=request.getUrl();String path=target.getPath();if(request.isForMainFrame()&&"https".equals(target.getScheme())&&"app.gochopam.local".equals(target.getHost())){if("/".equals(path)||"/index.html".equals(path)||"/piano/index.html".equals(path))return false;if("/ban-pho/".equals(path)){startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(API+"/ban-pho/")));return true;}}return true;}
       @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest request){
         Uri u=request.getUrl();
         if(!"https".equals(u.getScheme())||!"app.gochopam.local".equals(u.getHost()))return blocked();
