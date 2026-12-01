@@ -261,7 +261,7 @@ function animate() {
 function schedule() {
   if (!playing || !song) return;
   const at=positionNow();
-  const threshold=at+.17*speed();
+  const threshold=at+.17*activeSpeed;
   while(nextNote<song.notes.length && song.notes[nextNote].start<=threshold) {
     const n=song.notes[nextNote++];
     if(n.end<=at || n.start<playPosition) continue;
