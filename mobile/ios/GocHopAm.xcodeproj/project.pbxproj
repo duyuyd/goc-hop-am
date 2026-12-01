@@ -35,6 +35,10 @@
  A00000000000000000000036 = {isa = PBXBuildFile; fileRef = A00000000000000000000027; };
  A00000000000000000000037 = {isa = PBXBuildFile; fileRef = A00000000000000000000028; };
  A00000000000000000000038 = {isa = PBXBuildFile; fileRef = A00000000000000000000029; };
+ A00000000000000000000060 = {isa = PBXFileReference; lastKnownFileType = folder; name = piano; path = ../../public/mobile/piano; sourceTree = SOURCE_ROOT; };
+ A00000000000000000000061 = {isa = PBXBuildFile; fileRef = A00000000000000000000060; };
+ A00000000000000000000062 = {isa = PBXFileReference; lastKnownFileType = folder; name = ban-pho; path = ../../public/mobile/ban-pho; sourceTree = SOURCE_ROOT; };
+ A00000000000000000000063 = {isa = PBXBuildFile; fileRef = A00000000000000000000062; };
  A00000000000000000000050 = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = pdf-engine.js; path = ../../public/mobile/vendor/pdf-engine.js; sourceTree = SOURCE_ROOT; };
  A00000000000000000000051 = {isa = PBXBuildFile; fileRef = A00000000000000000000050; };
  A00000000000000000000040 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceController.swift; sourceTree = "<group>"; };
