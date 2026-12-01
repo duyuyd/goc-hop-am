@@ -10,7 +10,7 @@
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/music-tools.css?v=145">
   <link rel="stylesheet" href="/ban-pho/library.css?v=3">
-  <link rel="stylesheet" href="/ban-pho/gallery.css?v=1">
+  <link rel="stylesheet" href="/ban-pho/gallery.css?v=2">
 </head>
 <body>
   <header class="masthead">
@@ -56,7 +56,9 @@
     <section class="results" aria-labelledby="results-title">
       <div class="list-head">
         <h2 id="results-title">Danh sách bản phổ</h2>
+        <button id="copy-gallery-link" type="button" aria-label="Sao chép đường dẫn danh sách bản phổ đang lọc">↗ Chia sẻ bộ lọc</button>
         <p id="count" role="status" aria-live="polite">Đang tải danh mục…</p>
+        <span id="copy-gallery-status" role="status" aria-live="polite"></span>
       </div>
       <div class="gallery-sort" aria-label="Sắp xếp bản phổ">
         <p>Ảnh nốt nhạc chỉ hiện khi có tệp ảnh thực; PDF và MusicXML mở trong bộ đọc.</p>
@@ -107,6 +109,6 @@
     </div>
     <div id="local-score-pdf"></div>
   </dialog>
-  <script type="module" src="/ban-pho/library.js?v=6"></script>
+  <script type="module" src="/ban-pho/library.js?v=7"></script>
 </body>
 </html>
