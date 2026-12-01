@@ -305,6 +305,16 @@ for (const [id, direction] of [['previous', -1], ['next', 1]]) {
     showGalleryPage(page + direction);
   };
 }
+const copyGalleryLink = byId('copy-gallery-link');
+copyGalleryLink.onclick = async () => {
+  const status = byId('copy-gallery-status');
+  try {
+    await navigator.clipboard.writeText(location.href);
+    status.textContent = 'Đã sao chép liên kết bộ lọc.';
+  } catch {
+    status.textContent = 'Không thể sao chép tự động. Hãy sao chép đường dẫn trên thanh địa chỉ.';
+  }
+};
 const themeButton = byId('gallery-theme');
 function applyTheme(dark) {
   document.body.classList.toggle('dark-library', !!dark);
