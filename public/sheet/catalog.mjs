@@ -45,7 +45,8 @@ export function attachCatalog(target=document){
     const matches=matchSheets(row).filter(score=>score.format==="pdf-direct"?trustedPdf(score.url):safeSourceUrl(score.url));
     for(const [index,score] of matches.entries()){
       const link=node("a",(score.format==="pdf-direct"?"Mở PDF":"Mở trang bản phổ")+(matches.length>1?" "+(index+1):"")+" ↗");
-      link.href=score.url;link.target="_blank";link.rel="noopener noreferrer";
+      link.href=score.sourceId==="hav"?"/?"+new URLSearchParams({song:score.url.replace("/sheet/song/","/chord/song/"),panel:"sheet"}):score.url;
+      if(score.sourceId!=="hav"){link.target="_blank";link.rel="noopener noreferrer";}
       card.append(link);
     }
     if(!matches.length)card.append(node("p","Chưa đối chiếu được sheet theo nhạc sĩ.","note"));
