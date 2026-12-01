@@ -22,7 +22,16 @@ const openScorePages = {
 const normalize = value => foldText(value).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const pageSize = 24;
 let items = [], filtered = [], page = 0, selected = null, xmlRequest = 0, xmlEngine;
-let activeGenre = '', activeSort = 'catalog';
+let activeGenre = '', activeSort = 'catalog', savedOnly = false;
+const savedKey='goc-saved-sheets-v1';
+function readSaved(){try {const data=JSON.parse(localStorage.getItem(savedKey)||'[]');return new Set(Array.isArray(data)?data.filter(x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,120}$/.test(x)).slice(0,1000):[])}catch{return new Set()}}
+let savedSheets=readSaved();
+function toggleSaved(id){
+  if(savedSheets.has(id))savedSheets.delete(id);
+  else if(savedSheets.size<1000)savedSheets.add(id);
+  try{localStorage.setItem(savedKey,JSON.stringify([...savedSheets]))}catch{}
+  filter();
+}
 const scorePath = score => '/api/open-sheet?' + new URLSearchParams({id: score.id});
 const pdfReader = createSongSheet({
   host: pdfHost, getSong: () => selected, rawPdf: true,
@@ -206,7 +215,13 @@ function render() {
     chordLink.href = '/?q=' + encodeURIComponent(score.title) + '&type=title';
     chordLink.textContent = '♫ Tra hợp âm';
     chordLink.setAttribute('aria-label', 'Tìm hợp âm bài ' + score.title + ' trên Góc Hợp Âm');
-    li.append(button, chordLink);
+    const saveButton = document.createElement('button');
+    saveButton.type='button';saveButton.className='score-save';
+    saveButton.setAttribute('aria-pressed',String(savedSheets.has(score.id)));
+    saveButton.setAttribute('aria-label',(savedSheets.has(score.id)?'Bỏ lưu ':'Lưu bản phổ ')+score.title);
+    saveButton.textContent=savedSheets.has(score.id)?'♥ Đã lưu':'♡ Lưu bản phổ';
+    saveButton.onclick=()=>toggleSaved(score.id);
+    li.append(button, saveButton, chordLink);
     return li;
   });
   if (!rows.length) {
@@ -234,11 +249,15 @@ function render() {
   document.querySelectorAll('[data-sort]').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.sort === activeSort));
   });
+  const savedControl=byId('saved-only');
+  savedControl.setAttribute('aria-pressed',String(savedOnly));
+  savedControl.textContent=(savedOnly?'♥':'♡')+' Sheet đã lưu ('+savedSheets.size+')';
 }
 function filter() {
   filtered = filterScores(items, {
     query: search.value, source: collection.value, genre: activeGenre, sort: activeSort,
   });
+  if(savedOnly)filtered=filtered.filter(score=>savedSheets.has(score.id));
   page = 0;
   render();
 }
@@ -279,6 +298,8 @@ function sortGallery(next) {
 document.querySelectorAll('[data-sort]').forEach(button => {
   button.onclick = () => sortGallery(button.dataset.sort);
 });
+byId('saved-only').onclick=()=>{savedOnly=!savedOnly;filter()};
+window.addEventListener('storage',event=>{if(event.key===savedKey){savedSheets=readSaved();filter()}});
 search.oninput = collection.onchange = () => {
   activeGenre = '';
   setupGenres();
