@@ -8,7 +8,7 @@ let db = null;
 const volatileStore = new Map();
 let records = [], filter = 'recent', current = null, song = null;
 let ctx = null, master = null, capture = null;
-let playing = false, audioOrigin = 0, playPosition = 0, nextNote = 0;
+let playing = false, audioOrigin = 0, playPosition = 0, nextNote = 0, activeSpeed = 1;
 let timer = 0, frame = 0, voices = new Set();
 let events = [], eventIndex = 0, lit = new Map(), manual = new Map();
 let osmd = null, cursorBeat = -1, xmlSource = '';
@@ -188,7 +188,7 @@ function sound(pitch, when, until=null, velocity=94) {
 
 function speed() {return Number($('speed').value)/100;}
 function positionNow() {
-  return playing ? Math.min(song.duration,playPosition+(ctx.currentTime-audioOrigin)*speed()) : playPosition;
+  return playing ? Math.min(song.duration,playPosition+(ctx.currentTime-audioOrigin)*activeSpeed) : playPosition;
 }
 function indexFromTime(position) {
   let left=0,right=song.notes.length;
@@ -261,12 +261,12 @@ function animate() {
 function schedule() {
   if (!playing || !song) return;
   const at=positionNow();
-  const threshold=at+.17*speed();
+  const threshold=at+.17*activeSpeed;
   while(nextNote<song.notes.length && song.notes[nextNote].start<=threshold) {
     const n=song.notes[nextNote++];
     if(n.end<=at || n.start<playPosition) continue;
-    const starts=audioOrigin+(n.start-playPosition)/speed();
-    const ends=audioOrigin+(n.end-playPosition)/speed();
+    const starts=audioOrigin+(n.start-playPosition)/activeSpeed;
+    const ends=audioOrigin+(n.end-playPosition)/activeSpeed;
     sound(n.pitch,starts,ends,n.velocity);
   }
 }
@@ -279,7 +279,7 @@ async function play() {
     stopSounds();
     nextNote=indexFromTime(playPosition);
     updateEventPosition(playPosition);
-    audioOrigin=ctx.currentTime;
+    activeSpeed=speed();audioOrigin=ctx.currentTime;
     playing=true;$('play').textContent='Ⅱ Tạm dừng';
     $('play').setAttribute('aria-label','Tạm dừng MIDI');
     timer=setInterval(schedule,35);
@@ -455,8 +455,8 @@ async function activate(record,parsed) {
   for (const id of ['play','stop','restart','seek','download-xml']) $(id).disabled=false;
   $('play').disabled=mode!=='listen';
   setupEvents();paintClock(0);
-  setExpected();
-  if(mode!=='follow'){remaining.clear();status('Đã mở MIDI: '+record.name);}
+  if(mode==='follow') setExpected();
+  else {expected=[];remaining.clear();status('Đã mở MIDI: '+record.name);}
   try {
     const source=midiToMusicXml(parsed);
     xmlSource=source.xml;

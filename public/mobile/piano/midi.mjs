@@ -188,7 +188,7 @@ export function midiToMusicXml(song, maxBars = 64) {
   const [beats, unit] = song.signature;
   const bar = Math.round(STEPS * beats * 4 / unit);
   const max = bar * Math.min(Math.max(1, maxBars), 96);
-  const bars = Array.from({length:Math.max(1, Math.min(Math.ceil(song.notes.at(-1).endTick / song.ppq * STEPS / bar)+1, max / bar))},
+  const bars = Array.from({length:Math.max(1, Math.min(Math.ceil(Math.max(...song.notes.map(n=>n.endTick)) / song.ppq * STEPS / bar)+1, max / bar))},
     ()=>[[],[]]);
   let shown = 0;
   for (const n of song.notes) {
