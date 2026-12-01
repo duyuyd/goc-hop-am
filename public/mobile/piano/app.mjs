@@ -147,7 +147,7 @@ function sound(pitch, when, until=null, velocity=94) {
   amp.gain.setValueAtTime(.00001,start);
   amp.gain.exponentialRampToValueAtTime(level,start+.012);
   if (until !== null || instrument==='piano' || instrument==='electric') {
-    const tail=instrument==='organ'?.87:instrument==='strings'?.91:.76;
+    const tail=instrument==='organ' ? 0.87 : instrument==='strings' ? 0.91 : 0.76;
     amp.gain.exponentialRampToValueAtTime(Math.max(.005,level*tail),end);
   }
   amp.connect(master);
