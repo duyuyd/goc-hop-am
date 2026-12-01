@@ -8,7 +8,7 @@ let db = null;
 const volatileStore = new Map();
 let records = [], filter = 'recent', current = null, song = null;
 let ctx = null, master = null, capture = null;
-let playing = false, audioOrigin = 0, playPosition = 0, nextNote = 0;
+let playing = false, audioOrigin = 0, playPosition = 0, nextNote = 0, activeSpeed = 1;
 let timer = 0, frame = 0, voices = new Set();
 let events = [], eventIndex = 0, lit = new Map(), manual = new Map();
 let osmd = null, cursorBeat = -1, xmlSource = '';
