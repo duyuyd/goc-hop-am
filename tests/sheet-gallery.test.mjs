@@ -45,3 +45,16 @@ test('mobile gallery and home scripts parse and contain working controls', () =>
   const route = readFileSync('app/route.ts', 'utf8');
   assert.match(route, /popular-home-list/);
 });
+
+test('gallery restores and shares search, genre, sort and page from URL', () => {
+  const script = readFileSync('public/ban-pho/library.js', 'utf8');
+  const html = readFileSync('public/ban-pho/index.html', 'utf8');
+  assert.match(script, /function syncGalleryUrl\(\)/);
+  for (const key of ['q', 'source', 'genre', 'sort', 'page']) {
+    assert.ok(script.includes("url.searchParams.set('" + key + "'"), key);
+  }
+  assert.match(script, /history\.replaceState/);
+  assert.match(script, /navigator\.clipboard\.writeText\(location\.href\)/);
+  assert.match(html, /id="copy-gallery-link"/);
+  assert.match(html, /id="copy-gallery-status"/);
+});
