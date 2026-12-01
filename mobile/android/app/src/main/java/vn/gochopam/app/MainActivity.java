@@ -93,7 +93,15 @@ public final class MainActivity extends Activity {
     android.webkit.CookieManager.getInstance().setAcceptCookie(false);
     android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
     web.addJavascriptInterface(new Bridge(),"GocAndroid");
-    web.setWebChromeClient(new WebChromeClient(){@Override public void onPermissionRequest(android.webkit.PermissionRequest request){studio.webPermission(request);}});
+    web.setWebChromeClient(new WebChromeClient(){
+      @Override public void onPermissionRequest(android.webkit.PermissionRequest request){studio.webPermission(request);}
+      @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> callback,FileChooserParams params){
+        if(pianoFileCallback!=null)pianoFileCallback.onReceiveValue(null);
+        pianoFileCallback=callback;
+        try{Intent chooser=params.createIntent();chooser.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(chooser,701);return true;}
+        catch(Exception e){pianoFileCallback.onReceiveValue(null);pianoFileCallback=null;return false;}
+      }
+    });
     web.setWebViewClient(new WebViewClient(){
       @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){Uri target=request.getUrl();String path=target.getPath();if(request.isForMainFrame()&&"https".equals(target.getScheme())&&"app.gochopam.local".equals(target.getHost())){if("/".equals(path)||"/index.html".equals(path)||"/piano/index.html".equals(path))return false;if("/ban-pho/".equals(path)){startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(API+"/ban-pho/")));return true;}}return true;}
       @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest request){
