@@ -1,6 +1,5 @@
 import {foldText} from '../text.js';
-import {createSongSheet} from '../mobile/song-sheet.js?v=147';
-import {songUrl} from '../mobile/logic.js';
+import {createSongSheet} from '../mobile/song-sheet.js?v=145';
 import {filterScores, galleryPage, genreCounts, scorePreview} from './gallery-core.mjs';
 
 const byId = id => document.getElementById(id);
@@ -245,6 +244,7 @@ function render() {
     control.onclick = () => { page = index; render(); byId('results-title').scrollIntoView({block: 'start'}); };
     return control;
   });
+  history.replaceState(history.state, '',galleryUrl());
   nav.replaceChildren(previous, ...numbered, next, label);
   document.querySelectorAll('[data-sort]').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.sort === activeSort));
@@ -253,12 +253,12 @@ function render() {
   savedControl.setAttribute('aria-pressed',String(savedOnly));
   savedControl.textContent=(savedOnly?'♥':'♡')+' Sheet đã lưu ('+savedSheets.size+')';
 }
-function filter() {
+function filter(startPage = 0) {
   filtered = filterScores(items, {
     query: search.value, source: collection.value, genre: activeGenre, sort: activeSort,
   });
   if(savedOnly)filtered=filtered.filter(score=>savedSheets.has(score.id));
-  page = 0;
+  page = Number.isInteger(startPage) ? startPage : 0;
   render();
 }
 function setupGenres() {
@@ -325,40 +325,34 @@ themeButton.onclick = () => {
   applyTheme(dark);
   try { localStorage.setItem('goc-gallery-theme', dark ? 'dark' : 'light'); } catch {}
 };
-async function loadTrending() {
-  const host = byId('trending-list');
-  if (!host) return;
-  try {
-    const response = await fetch('/api/catalog?mode=hot', {headers: {Accept: 'application/json'}});
-    if (!response.ok) throw new Error('catalog_unavailable');
-    const data = await response.json();
-    const verified = Array.isArray(data?.items) ? data.items.filter(song =>
-      typeof song.title === 'string' && song.title.trim() &&
-      typeof song.url === 'string' && songUrl(song.url)
-    ).slice(0, 10) : [];
-    if (!verified.length) throw new Error('no_hot_items');
-    const rows = verified.map((song, index) => {
-      const li = document.createElement('li');
-      const link = document.createElement('a');
-      link.href = '/?song=' + encodeURIComponent(songUrl(song.url));
-      const rank = document.createElement('span');
-      rank.className = 'rank-number'; rank.textContent = String(index + 1);
-      const title = document.createElement('span');
-      const strong = document.createElement('strong');
-      strong.textContent = song.title;
-      const author = document.createElement('small');
-      author.textContent = song.author || song.singer || 'Tác giả chưa rõ';
-      title.append(strong, author); link.append(rank, title); li.append(link);
-      return li;
-    });
-    host.replaceChildren(...rows);
-  } catch {
-    const message = document.createElement('li');
-    message.textContent = 'Chưa lấy được danh sách thịnh hành. Bạn vẫn có thể tìm bản phổ ở trên.';
-    host.replaceChildren(message);
-  }
+function showCatalogSelection() {
+  byId('trending-list').replaceChildren(...items.slice(0,10).map(score => {
+    const row = document.createElement('li');
+    const link = document.createElement('a');
+    link.href = '/ban-pho/?score=' + encodeURIComponent(score.id);
+    link.textContent = score.title;
+    row.append(link);
+    return row;
+  }));
 }
-
+function galleryUrl() {
+  const url = new URL(location.href);
+  for (const [key,value] of Object.entries({q:search.value.trim(),source:collection.value,genre:activeGenre,
+    sort:activeSort === 'catalog' ? '' : activeSort,page:page > 0 ? String(page + 1) : ''})) {
+    if (value) url.searchParams.set(key,value); else url.searchParams.delete(key);
+  }
+  return url;
+}
+byId('share-gallery').onclick = async () => {
+  const url = galleryUrl();
+  url.searchParams.delete('score');
+  try {
+    await navigator.clipboard.writeText(url.href);
+    byId('share-status').textContent = 'Đã sao chép liên kết.';
+  } catch {
+    byId('share-status').textContent = 'Bạn có thể sao chép địa chỉ từ thanh địa chỉ.';
+  }
+};
 async function load() {
   try {
     const response = await fetch('/ban-pho/catalog.json');
@@ -380,7 +374,9 @@ async function load() {
     const wantedGenre = query.get('genre');
     if (genreCounts(items).some(entry => entry.name === wantedGenre && entry.count > 0)) activeGenre = wantedGenre;
     setupGenres();
-    filter();
+    if (['az','za'].includes(query.get('sort'))) activeSort = query.get('sort');
+    filter(Math.max(0,Number(query.get('page') || 1)-1));
+    showCatalogSelection();
     // Stable, same-origin links from the music directory open the actual catalog item.
     const scoreId=query.get('score');
     if(scoreId && /^[a-zA-Z0-9_-]{1,120}$/.test(scoreId)){
@@ -392,4 +388,3 @@ async function load() {
   }
 }
 load();
-loadTrending();

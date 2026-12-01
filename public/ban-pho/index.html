@@ -10,7 +10,7 @@
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/music-tools.css?v=145">
   <link rel="stylesheet" href="/ban-pho/library.css?v=3">
-  <link rel="stylesheet" href="/ban-pho/gallery.css?v=2">
+  <link rel="stylesheet" href="/ban-pho/gallery.css?v=1">
 </head>
 <body>
   <header class="masthead">
@@ -28,7 +28,6 @@
       <p>Thư viện bản phổ có nguồn rõ ràng · Xem PDF, ảnh nốt nhạc và MusicXML trên điện thoại.</p>
       <div class="library-actions">
         <a href="/kham-pha/">Tra bản phổ, điệu nhạc và nghệ sĩ</a>
-        <a href="/piano/index.html">🎹 Mở phòng đàn MIDI và luyện nốt</a>
         <button id="mo-pdf" type="button">Mở PDF trên máy</button>
         <input id="local-file" type="file" accept="application/pdf,.pdf" hidden>
       </div>
@@ -56,7 +55,7 @@
     </details>
     <section class="results" aria-labelledby="results-title">
       <div class="list-head">
-        <h2 id="results-title">Danh sách bản phổ</h2>
+        <button id="share-gallery" type="button">Sao chép liên kết bộ lọc</button><p id="share-status" role="status"></p><h2 id="results-title">Danh sách bản phổ</h2>
         <p id="count" role="status" aria-live="polite">Đang tải danh mục…</p>
       </div>
       <div class="gallery-sort" aria-label="Sắp xếp bản phổ">
@@ -65,7 +64,6 @@
           <button type="button" data-sort="catalog" aria-pressed="true">Danh mục</button>
           <button type="button" data-sort="az" aria-pressed="false">A–Z</button>
           <button type="button" data-sort="za" aria-pressed="false">Z–A</button>
-          <button id="saved-only" type="button" aria-pressed="false">♡ Sheet đã lưu</button>
         </div>
       </div>
       <ul id="scores" aria-label="Bản phổ"></ul>
@@ -76,8 +74,8 @@
       </nav>
     </section>
     <section class="gallery-trending" aria-labelledby="trending-title">
-      <h2 id="trending-title">↗ Mọi người hay xem</h2>
-      <p>10 bài đầu trong danh sách hợp âm thịnh hành hiện có · mở bằng trình đọc Góc Hợp Âm.</p>
+      <h2 id="trending-title">↗ Bản phổ trong kho</h2>
+      <p></p>
       <ol id="trending-list" aria-live="polite"><li>Đang tải danh sách bài hát…</li></ol>
     </section>
   </main>
@@ -109,6 +107,6 @@
     </div>
     <div id="local-score-pdf"></div>
   </dialog>
-  <script type="module" src="/ban-pho/library.js?v=9"></script>
+  <script type="module" src="/ban-pho/library.js?v=6"></script>
 </body>
 </html>
