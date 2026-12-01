@@ -266,7 +266,7 @@ function schedule() {
     const n=song.notes[nextNote++];
     if(n.end<=at || n.start<playPosition) continue;
     const starts=audioOrigin+(n.start-playPosition)/activeSpeed;
-    const ends=audioOrigin+(n.end-playPosition)/speed();
+    const ends=audioOrigin+(n.end-playPosition)/activeSpeed;
     sound(n.pitch,starts,ends,n.velocity);
   }
 }
