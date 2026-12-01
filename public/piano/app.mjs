@@ -188,7 +188,7 @@ function sound(pitch, when, until=null, velocity=94) {
 
 function speed() {return Number($('speed').value)/100;}
 function positionNow() {
-  return playing ? Math.min(song.duration,playPosition+(ctx.currentTime-audioOrigin)*speed()) : playPosition;
+  return playing ? Math.min(song.duration,playPosition+(ctx.currentTime-audioOrigin)*activeSpeed) : playPosition;
 }
 function indexFromTime(position) {
   let left=0,right=song.notes.length;
