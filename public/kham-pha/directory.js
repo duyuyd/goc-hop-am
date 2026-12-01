@@ -1,12 +1,19 @@
 import {GENRES, rhythms, letters, musicDirectory} from '../discovery-options.js';
 import {songUrl} from '../mobile/logic.js';
+import {sheetRecords,selectSheets,renderSheetRow} from './internal-sheets.mjs';
 
 const byId = id => document.getElementById(id);
 const form = byId('filters');
 const fields = form.elements;
 const entries = byId('entries');
 const views = {sheets:'Bản phổ có nốt', rhythm:'Bài hát theo điệu', composer:'Danh bạ nhạc sĩ', singer:'Danh bạ ca sĩ'};
-let active, request;
+let active, request, projectScores;
+async function localCatalog(){
+  if(!projectScores) projectScores=fetch('/ban-pho/catalog.json',{headers:{Accept:'application/json'}})
+    .then(async response=>{if(!response.ok)throw new Error('catalog_unavailable');return sheetRecords(await response.json())})
+    .catch(error=>{projectScores=null;throw error});
+  return projectScores;
+}
 
 function options(name, rows) {
   for (const [value, text] of rows) fields[name].add(new Option(text, value));
@@ -89,6 +96,16 @@ async function refresh() {
   entries.replaceChildren(); entries.setAttribute('aria-busy','true');
   let more = false;
   try {
+    if(view === 'sheets'){
+      const rows=await localCatalog();
+      if(controller.signal.aborted)return;
+      const selectedGenre=GENRES.find(g=>String(g.id)===params.get('genre'))?.name || '';
+      const result=selectSheets(rows,{q:params.get('q')||'',type:params.get('type')||'title',genre:selectedGenre,page});
+      active.page=result.page;more=result.hasMore;
+      for(const score of result.rows){const item=renderSheetRow(score);if(item)entries.append(item)}
+      byId('status').textContent=result.total.toLocaleString('vi-VN')+' bản phổ thực trong kho Góc Hợp Âm · Trang '+(result.page+1)+' / '+Math.max(1,result.pages)+'.';
+      byId('retry').hidden=true;
+    } else {
     const response = await fetch('/api/discovery?' + params, {signal:controller.signal});
     if (!response.ok) throw new Error('unavailable');
     const data = await response.json();
@@ -101,6 +118,7 @@ async function refresh() {
     byId('status').textContent = data.status === 'curated' ? 'Nguồn đang gián đoạn. Đang hiển thị danh mục đã lưu. ' + summary :
       data.stale ? 'Đang dùng danh mục lưu ngày ' + new Date(data.cachedAt).toLocaleDateString('vi-VN') + '. ' + summary : summary;
     byId('retry').hidden = !data.stale;
+    }
   } catch {
     if (controller.signal.aborted) return;
     byId('status').textContent = 'Chưa tải được danh mục. Bạn có thể thử lại hoặc mở kho bản phổ Góc Hợp Âm.';
@@ -108,9 +126,9 @@ async function refresh() {
   } finally {
     if (!controller.signal.aborted) {
       entries.removeAttribute('aria-busy');
-      paging.hidden = !page && !more;
-      byId('page').textContent = 'Trang ' + (page + 1);
-      byId('prev').disabled = page === 0;
+      paging.hidden = !active.page && !more;
+      byId('page').textContent = 'Trang ' + (active.page + 1);
+      byId('prev').disabled = active.page === 0;
       byId('next').disabled = !more;
     }
   }

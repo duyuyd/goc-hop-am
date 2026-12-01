@@ -129,6 +129,12 @@ body.dark-library .score-footer strong, body.dark-library .intro .library-action
 }
 
 /* The chord action is a separate link, never a nested interactive control. */
+.score-save { border:1px solid var(--line); background:var(--panel); color:var(--gallery-accent); min-height:42px; padding:8px 10px; font-weight:750; cursor:pointer; }
+.score-save[aria-pressed="true"] { background:#fff1e2; color:#a74d14; }
+#saved-only[aria-pressed="true"] { background:#f9e6d7; border-color:#e6b88d; color:#8e421b; }
+.dark-library .score-save { background:#214453; color:#b8ebf1; }
+.dark-library .score-save[aria-pressed="true"] { background:#604128; color:#ffe2aa; }
+
 #scores li.gallery-card { display: flex; flex-direction: column; min-width: 0; }
 #scores .gallery-card > .score { height: auto; flex: 1; border-radius: 18px 18px 0 0; border-bottom: 0; }
 .score-chord-link {
