@@ -360,6 +360,12 @@ async function load() {
     if (genreCounts(items).some(entry => entry.name === wantedGenre && entry.count > 0)) activeGenre = wantedGenre;
     setupGenres();
     filter();
+    // Stable, same-origin links from the music directory open the actual catalog item.
+    const scoreId=query.get('score');
+    if(scoreId && /^[a-zA-Z0-9_-]{1,120}$/.test(scoreId)){
+      const matched=items.find(score=>score.id===scoreId);
+      if(matched)openScore(matched);
+    }
   } catch {
     byId('count').textContent = 'Chưa tải được danh mục. Hãy tải lại trang.';
   }
