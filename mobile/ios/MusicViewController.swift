@@ -33,7 +33,7 @@ private final class BundledUI: NSObject, WKURLSchemeHandler {
         let pathName = url.path == "/" ? "index.html" : String(url.path.dropFirst())
         let name = pathName == "vendor/pdf-engine.js" ? "pdf-engine.js" : pathName
         guard names.contains(name), let location = Bundle.main.resourceURL?.appendingPathComponent(name), let data = try? Data(contentsOf: location) else { urlSchemeTask.didFailWithError(URLError(.fileDoesNotExist)); return }
-        let mime = name.hasSuffix(".js") ? "application/javascript" : name.hasSuffix(".css") ? "text/css" : name.hasSuffix(".svg") ? "image/svg+xml" : "text/html"
+        let mime = name.hasSuffix(".js") || name.hasSuffix(".mjs") ? "application/javascript" : name.hasSuffix(".css") ? "text/css" : name.hasSuffix(".svg") ? "image/svg+xml" : "text/html"
         urlSchemeTask.didReceive(URLResponse(url: url, mimeType: mime, expectedContentLength: data.count, textEncodingName: "utf-8"))
         urlSchemeTask.didReceive(data)
         urlSchemeTask.didFinish()
