@@ -27,7 +27,7 @@ private final class PlayerMetrics: NSObject, WKScriptMessageHandler {
     }
 }
 private final class BundledUI: NSObject, WKURLSchemeHandler {
-    private let names: Set<String> = ["index.html", "bundle.js", "app.css", "icon.svg", "pdf-engine.js"]
+    private let names: Set<String> = ["index.html", "bundle.js", "app.css", "icon.svg", "pdf-engine.js", "piano/index.html", "piano/app.mjs", "piano/midi.mjs", "piano/style.css", "ban-pho/vendor/opensheetmusicdisplay-2.3.0.min.js"]
     func webView(_ webView: WKWebView, start urlSchemeTask: WKURLSchemeTask) {
         guard let url = urlSchemeTask.request.url, url.host == "bundle" else { urlSchemeTask.didFailWithError(URLError(.badURL)); return }
         let pathName = url.path == "/" ? "index.html" : String(url.path.dropFirst())
