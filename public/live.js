@@ -4,7 +4,7 @@ import {renderLyrics,readerFont} from './reader-format.js';
 import {inlinePlayer} from './inline-player.js?v=140';
 import {createFollow} from './mobile/follow.js?v=140';
 import {createMusicTools} from './mobile/music-tools.js?v=145';
-import {createSongSheet} from './mobile/song-sheet.js?v=146';
+import {createSongSheet} from './mobile/song-sheet.js?v=147';
 import {createStudio} from './mobile/studio.js?v=121';
 import {communitySongId,communitySongRef,songUrl as valid,songReferenceId,songReaderPath,validSong,parseOfflineSongs,offlineSongStorageKey,updateWebOfflineSong,findOfflineSongs} from './mobile/logic.js?v=142';
 (() => {

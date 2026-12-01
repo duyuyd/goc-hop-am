@@ -6,7 +6,6 @@ import React, { useMemo, useState } from "react";
  * Integrator: provide onOpenLibrary to route into the host's existing sheet page.
  */
 const SOURCES = [
- {name:"Hợp Âm Việt",domain:"hopamviet.vn",path:"sheet/song"},
  {name:"hopam.net",domain:"hopam.net",path:"sheet"},
  {name:"Mutopia",domain:"mutopiaproject.org",path:"ftp"},
  {name:"Musopen",domain:"musopen.org",path:"sheetmusic"},
@@ -54,7 +53,7 @@ export function VerifiedSheetFinder({initialTitle="",initialComposer="",onOpenLi
       onClick={()=>onOpenLibrary?.(title.trim())}>Mở thư viện PDF hiện tại</button>
    </div>
    {submitted&&<div aria-live="polite" style={{marginTop:20}}>
-    <h3>8 thư viện có thể tra cứu</h3>
+    <h3>{SOURCES.length} thư viện có thể tra cứu</h3>
     <p>Kết quả là liên kết tìm kiếm. Chỉ coi là PDF đã có khi kiểm tra đúng tên bài, nhạc sĩ và tệp thật.</p>
     <ul style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:10}}>
      {SOURCES.map(src=><li key={src.domain}><a href={sourceSheetSearch(src.domain,src.path,search)}

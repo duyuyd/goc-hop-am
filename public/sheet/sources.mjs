@@ -4,7 +4,7 @@ import {fold, SCORE_PDFS} from "./registry.mjs";
 
 export const SHEET_SOURCES = Object.freeze([
   {id:"hopamnet",label:"hopam.net",home:"https://hopam.net/sheet/",domain:"hopam.net",scope:"sheet",kind:"Trang sheet Việt"},
-  {id:"hav",label:"Hợp Âm Việt",home:"https://hopamviet.vn/sheet",domain:"hopamviet.vn",scope:"sheet/song",kind:"Trang sheet Việt"},
+  {id:"hav",label:"Bản phổ tham khảo",home:"https://hopamviet.vn/sheet",domain:"hopamviet.vn",scope:"sheet/song",kind:"Trang sheet Việt"},
   {id:"truongca",label:"Trường Ca",home:"https://truongca.com/theloai/nhac-tre",domain:"truongca.com",scope:"nhac",kind:"Danh mục nhạc trẻ và bản piano"},
   {id:"vnguitar",label:"VN Guitar",home:"https://vnguitar.net/forums/not-nhac-loi/",domain:"vnguitar.net",scope:"threads",kind:"Diễn đàn bản phổ có nốt"},
   {id:"vietthuong",label:"Việt Thương Music Art Academy",home:"https://vietthuong.edu.vn/",domain:"vietthuong.edu.vn",scope:"",kind:"Sheet và hợp âm cho người học"},

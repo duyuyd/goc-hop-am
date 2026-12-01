@@ -82,7 +82,7 @@ async function refresh() {
   byId('rhythm-field').hidden = view !== 'rhythm';
   byId('letter-field').hidden = view !== 'singer' && view !== 'composer';
   byId('heading').textContent = view === 'rhythm' ? fields.rhythm.selectedOptions[0].text : views[view];
-  byId('source').href = url.href;
+  byId('source').href = '/ban-pho/';
   byId('status').textContent = 'Đang tải danh mục…';
   byId('retry').hidden = true;
   const paging = document.querySelector('.paging'); paging.hidden = true;
@@ -103,7 +103,7 @@ async function refresh() {
     byId('retry').hidden = !data.stale;
   } catch {
     if (controller.signal.aborted) return;
-    byId('status').textContent = 'Chưa tải được danh mục. Bạn có thể thử lại hoặc mở danh mục tại Hợp Âm Việt.';
+    byId('status').textContent = 'Chưa tải được danh mục. Bạn có thể thử lại hoặc mở kho bản phổ Góc Hợp Âm.';
     byId('retry').hidden = false;
   } finally {
     if (!controller.signal.aborted) {

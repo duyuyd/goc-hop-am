@@ -60,7 +60,7 @@ button:hover{background:#4c3158}.empty{border:1px dashed #7d6385;padding:18px;bo
 </main>
 <script type="module">
 import {trustedPdf} from "./registry.mjs";
-import {GENRES,SHEET_SOURCES,groupSheetRecords,searchRecords,safeSourceUrl} from "./sources.mjs?v=31";
+import {GENRES,SHEET_SOURCES,groupSheetRecords,searchRecords,safeSourceUrl} from "./sources.mjs?v=32";
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
 $("q").value=(params.get("q")||"").slice(0,140);
@@ -99,11 +99,13 @@ function render(){
        const b=element("button","","Xem PDF");b.type="button";b.addEventListener("click",()=>openPdf(s));item.append(b);
      }else if(s.format==="sheet-page"&&safeSourceUrl(s.url)){
        if(s.sourceId==='hav'){
-         const read=element("a","","Đọc bản phổ");
+         // Keep the verified source reference in data, but do not link away from Góc Hợp Âm.
+         const read=element("a","","Đọc bản phổ tại Góc Hợp Âm");
          read.href="/?"+new URLSearchParams({song:s.url.replace('/sheet/song/','/chord/song/'),panel:'sheet'});
-         item.append(read,document.createTextNode(' · '));
+         item.append(read);
+       }else{
+         item.append(sourceLink(group.records.length>1?"Mở trang bản phổ "+(index+1)+" ↗":"Mở trang bản phổ ↗",s.url));
        }
-       item.append(sourceLink(group.records.length>1?"Mở trang bản phổ "+(index+1)+" ↗":"Mở trang bản phổ ↗",s.url));
      }
      if(item.childElementCount)list.append(item);
    }
@@ -121,5 +123,5 @@ for(const id of ["q","genre","kind","sort"])$(id).addEventListener(id==="q"?"inp
 $("search").addEventListener("submit",e=>{e.preventDefault();render()});
 render();
 </script>
-<script type="module" src="./catalog.mjs?v=32"></script>
+<script type="module" src="./catalog.mjs?v=33"></script>
 </body></html>
