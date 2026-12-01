@@ -2,7 +2,7 @@
 // This module gracefully degrades when the Sites API blocks cross-origin requests.
 import {matchSheets,safeSourceUrl} from "./sources.mjs?v=31";
 import {trustedPdf} from "./registry.mjs";
-export const CATALOG_ENDPOINT="https://goc-hop-am.onwardcrust.chatgpt.site/api/catalog";
+export const CATALOG_ENDPOINT="/api/catalog";
 export function parseCatalog(payload){
  if(!payload||!Array.isArray(payload.items))return [];
  return payload.items.filter(s=>typeof s?.title==="string"&&s.title.trim())
@@ -32,7 +32,7 @@ export function attachCatalog(target=document){
   if(q.length<3){status.textContent="Nhập ít nhất 3 ký tự để tra bài.";return}
   status.textContent="Đang tìm trong kho bài...";
   controller=new AbortController();
-  const url=new URL(CATALOG_ENDPOINT);url.searchParams.set("mode","search");url.searchParams.set("q",q);
+  const url=new URL(CATALOG_ENDPOINT, location.origin);url.searchParams.set("mode","search");url.searchParams.set("q",q);
   try{
    const response=await fetch(url,{signal:controller.signal,headers:{"Accept":"application/json"}});
    if(!response.ok)throw Error("API "+response.status);

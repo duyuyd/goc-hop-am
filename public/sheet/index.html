@@ -39,6 +39,7 @@ button:hover{background:#4c3158}.empty{border:1px dashed #7d6385;padding:18px;bo
 <nav class="actions" aria-label="Thư viện bản phổ">
  <a href="/ban-pho/">← Kho bản phổ mở</a>
  <a href="/sheet/?genre=nhac-tre">Nhạc trẻ</a>
+ <a href="/kham-pha/">Danh mục bản phổ theo thể loại</a>
  <a href="/ban-pho/#mo-pdf">Mở PDF trên máy</a>
 </nav>
 <form id="search" class="controls" role="search">
@@ -97,6 +98,11 @@ function render(){
      if(s.format==="pdf-direct"&&trustedPdf(s.url)){
        const b=element("button","","Xem PDF");b.type="button";b.addEventListener("click",()=>openPdf(s));item.append(b);
      }else if(s.format==="sheet-page"&&safeSourceUrl(s.url)){
+       if(s.sourceId==='hav'){
+         const read=element("a","","Đọc bản phổ");
+         read.href="/?"+new URLSearchParams({song:s.url.replace('/sheet/song/','/chord/song/'),panel:'sheet'});
+         item.append(read,document.createTextNode(' · '));
+       }
        item.append(sourceLink(group.records.length>1?"Mở trang bản phổ "+(index+1)+" ↗":"Mở trang bản phổ ↗",s.url));
      }
      if(item.childElementCount)list.append(item);
@@ -115,5 +121,5 @@ for(const id of ["q","genre","kind","sort"])$(id).addEventListener(id==="q"?"inp
 $("search").addEventListener("submit",e=>{e.preventDefault();render()});
 render();
 </script>
-<script type="module" src="./catalog.mjs?v=31"></script>
+<script type="module" src="./catalog.mjs?v=32"></script>
 </body></html>

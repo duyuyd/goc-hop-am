@@ -55,3 +55,13 @@ export const syncLogs = sqliteTable('sync_logs', {
 }, table => [
   index('sync_logs_synced_at_idx').on(table.syncedAt),
 ]);
+
+export const communityPosts = sqliteTable('community_posts', {
+ id:text('id').primaryKey(),
+ accountId:text('account_id').notNull().references(()=>accounts.id,{onDelete:'cascade'}),
+ songRef:text('song_ref').notNull(),
+ title:text('title').notNull(),
+ content:text('content').notNull(),
+ state:text('state',{enum:['published','resolved','hidden']}).notNull().default('published'),
+ createdAt:integer('created_at').notNull(),
+}, table => [index('community_posts_by_song').on(table.songRef,table.createdAt,table.id)]);

@@ -10,7 +10,7 @@ test("never present catalog hits as verified PDF",()=>{
  const rows=parseCatalog({items:[{id:"abc",title:"Một bài",author:"Chưa rõ"}]});
  assert.equal(rows[0].title,"Một bài");
  assert.equal("pdfUrl" in rows[0],false);
- assert.equal(CATALOG_ENDPOINT,"https://goc-hop-am.onwardcrust.chatgpt.site/api/catalog");
+ assert.equal(CATALOG_ENDPOINT,"/api/catalog");
 });
 test("malformed catalog payload degrades safely",()=>{
  assert.deepEqual(parseCatalog(null),[]);

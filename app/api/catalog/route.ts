@@ -16,16 +16,17 @@ export async function GET(request: Request) {
  try {
   data=env.DB?await musicSnapshot(env.DB,'catalog:'+keyUrl.href,()=>catalog(params)):await catalog(params);
  } catch (error) {
-  console.error('Catalogue retrieval failed:',error instanceof Error?error.message:'unknown');
+  console.error('Catalogue retrieval failed:',error instanceof Error?error.name:'unknown');
  }
  const owned=await ownedSearch;
  if (!data?.items?.length) {
   const items=[...owned,...await savedCatalogSearch(env.DB,source)];
-  if(items.length)return Response.json({items,total:items.length,hasMore:false,page:source.page,query:source.q,type:source.type,fallback:!data||data.stale?'unavailable':'nearby'},
+  if(items.length)return Response.json({items,checkedAt:data?.checkedAt??null,stale:!data||!!data.stale,status:!data?'unavailable':data.stale?'stale':'ok',total:items.length,hasMore:false,page:source.page,query:source.q,type:source.type,fallback:!data||data.stale?'unavailable':'nearby'},
    {headers:{...headers,'Cache-Control':'no-store'}});
  }
- if (!data)return Response.json({error:'Kho bài hát chưa phản hồi. Vui lòng thử lại sau.'},{status:502,headers:{...headers,'Cache-Control':'no-store'}});
- if (owned.length)return Response.json({...data,items:[...owned,...data.items],total:data.total==null?null:data.total+owned.length},
+ if (!data)return Response.json({items:[],checkedAt:null,stale:true,status:'unavailable',error:'Kho bài hát chưa phản hồi. Vui lòng thử lại sau.'},{status:502,headers:{...headers,'Cache-Control':'no-store'}});
+ const result={...data,status:data.stale?'stale':'ok',stale:!!data.stale,checkedAt:data.checkedAt??null};
+ if (owned.length)return Response.json({...result,items:[...owned,...data.items],total:data.total==null?null:data.total+owned.length},
   {headers:{...headers,'Cache-Control':'no-store'}});
- return Response.json(data,{headers:{...headers,'Cache-Control':data.stale?'no-store':'public, max-age=60'}});
+ return Response.json(result,{headers:{...headers,'Cache-Control':data.stale?'no-store':'public, max-age=60'}});
 }

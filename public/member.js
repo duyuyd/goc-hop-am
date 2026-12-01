@@ -9,7 +9,7 @@ if($('logout'))$('logout').onclick=logout;
 if(page==='auth'){
  const form=$('auth-form'),submit=$('auth-submit'),reg=document.body.dataset.mode==='register';
  $('toggle-password').onclick=()=>{const input=form.elements.namedItem('password');const visible=input.type==='password';input.type=visible?'text':'password';$('toggle-password').textContent=visible?'Ẩn':'Hiện'};
- form.onsubmit=async e=>{e.preventDefault();message('form-message','');submit.disabled=true;try{const values=Object.fromEntries(new FormData(form));const data=await api('/api/auth',{...values,action:reg?'register':'login'});const next=new URLSearchParams(location.search).get('next');location.assign(['/quan-tri','/tai-khoan','/','/tai-lieu'].includes(next)?next:data.user.role==='admin'?'/quan-tri':'/tai-khoan')}catch(e){message('form-message',e.message);submit.disabled=false}};
+ form.onsubmit=async e=>{e.preventDefault();message('form-message','');submit.disabled=true;try{const values=Object.fromEntries(new FormData(form));const data=await api('/api/auth',{...values,action:reg?'register':'login'});const next=new URLSearchParams(location.search).get('next');location.assign((['/quan-tri','/tai-khoan','/','/tai-lieu'].includes(next)||next?.split('?')[0]==='/cong-dong')?next:data.user.role==='admin'?'/quan-tri':'/tai-khoan')}catch(e){message('form-message',e.message);submit.disabled=false}};
 }
 if(page==='admin'){
  let data;

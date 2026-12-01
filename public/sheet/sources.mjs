@@ -112,6 +112,8 @@ export const SHEET_PAGES = Object.freeze([
   {id:"hav-nang-toi-va-em",title:"Nắng tôi và em",composer:"Phạm Chinh Đông",genre:"Nhạc Trữ tình",sourceId:"hav",format:"sheet-page",url:"https://hopamviet.vn/sheet/song/nang-toi-va-em/W8IUDZ7A.html"},
   {id:"hav-cho-hoa-than",title:"Chờ được hóa thân",composer:"Nguyễn Hoàng Đô",genre:"Nhạc Trữ tình",sourceId:"hav",format:"sheet-page",url:"https://hopamviet.vn/sheet/song/cho-duoc-hoa-than/W8IUDZ7I.html"},
   {id:"hav-tho-ngay",title:"Thơ ngây",composer:"Nguyễn Ngọc Tú Anh",genre:"Nhạc Trữ tình",sourceId:"hav",format:"sheet-page",url:"https://hopamviet.vn/sheet/song/tho-ngay/W8IUDZWA.html"},
+  {id:'hav-W8IU0FD8',title:'Diễm xưa',composer:'Trịnh Công Sơn',genre:'Nhạc Trữ tình',sourceId:'hav',format:'sheet-page',url:'https://hopamviet.vn/sheet/song/diem-xua/W8IU0FD8.html'},
+  {id:'hav-W8IU0F8E',title:'Ảo ảnh',composer:'Y Vân',genre:'Nhạc Vàng',sourceId:'hav',format:'sheet-page',url:'https://hopamviet.vn/sheet/song/ao-anh/W8IU0F8E.html'},
   ...youngSheetPages,
   ...alternatives,
   {id:'truongca-7370',title:'Cơn mưa băng giá',composer:'Lê Thành Trung',genre:'Nhạc Trẻ',sourceId:'truongca',format:'sheet-page',edition:'Piano đệm hát',url:'https://truongca.com/nhac/7370-con-mua-bang-gia-con-mo-bang-gia-dem-hat-version'},

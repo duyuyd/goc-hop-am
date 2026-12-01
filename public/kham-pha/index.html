@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#251e31">
+  <meta name="description" content="Tìm sheet nhạc có nốt, hợp âm theo điệu, nhạc sĩ và ca sĩ trên Góc Hợp Âm.">
+  <title>Tra cứu âm nhạc · Góc Hợp Âm</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/kham-pha/directory.css">
+</head>
+<body>
+  <header><div class="wrap top"><a class="brand" href="/">Góc Hợp Âm</a><nav aria-label="Liên kết"><a href="/cong-dong">Yêu cầu hợp âm</a> · <a href="/ban-pho/">Kho PDF &amp; MusicXML</a></nav></div></header>
+  <main class="wrap">
+    <h1>Tra cứu âm nhạc</h1>
+    <nav class="views" aria-label="Danh mục">
+      <a href="?view=sheets" data-view="sheets">Bản phổ có nốt</a>
+      <a href="?view=rhythm" data-view="rhythm">Điệu nhạc</a>
+      <a href="?view=composer" data-view="composer">Nhạc sĩ</a>
+      <a href="?view=singer" data-view="singer">Ca sĩ</a>
+    </nav>
+    <form id="filters" class="filters" role="search">
+      <label id="genre-field">Thể loại<select name="genre"></select></label>
+      <label id="rhythm-field" hidden>Chọn điệu<select name="rhythm"></select></label>
+      <label id="letter-field" hidden>Chữ cái đầu<select name="letter"></select></label>
+      <label id="type-field">Tìm theo<select name="type"><option value="title">Tên bài</option><option value="composer">Nhạc sĩ</option></select></label>
+      <label id="query-field">Tìm bản phổ<input name="q" type="search" maxlength="120" autocomplete="off"></label>
+      <button id="submit" type="submit">Tìm</button>
+    </form>
+    <section aria-labelledby="heading">
+      <div class="section-head"><h2 id="heading">Bản phổ có nốt</h2><a id="source" href="https://hopamviet.vn/sheet" target="_blank" rel="noopener noreferrer">Danh mục tại Hợp Âm Việt</a></div>
+      <p id="status" role="status" aria-live="polite"></p>
+      <button id="retry" type="button" hidden>Thử lại</button>
+      <ul id="entries" aria-label="Kết quả"></ul>
+      <nav class="paging" aria-label="Trang danh mục" hidden>
+        <button id="prev" type="button">Trang trước</button><span id="page"></span><button id="next" type="button">Trang sau</button>
+      </nav>
+    </section>
+  </main>
+  <script type="module" src="/kham-pha/directory.js"></script>
+</body>
+</html>
+
