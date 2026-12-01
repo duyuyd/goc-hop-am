@@ -27,13 +27,13 @@ private final class PlayerMetrics: NSObject, WKScriptMessageHandler {
     }
 }
 private final class BundledUI: NSObject, WKURLSchemeHandler {
-    private let names: Set<String> = ["index.html", "bundle.js", "app.css", "icon.svg", "pdf-engine.js"]
+    private let names: Set<String> = ["index.html", "bundle.js", "app.css", "icon.svg", "pdf-engine.js", "piano/index.html", "piano/app.mjs", "piano/midi.mjs", "piano/style.css", "ban-pho/vendor/opensheetmusicdisplay-2.3.0.min.js"]
     func webView(_ webView: WKWebView, start urlSchemeTask: WKURLSchemeTask) {
         guard let url = urlSchemeTask.request.url, url.host == "bundle" else { urlSchemeTask.didFailWithError(URLError(.badURL)); return }
         let pathName = url.path == "/" ? "index.html" : String(url.path.dropFirst())
         let name = pathName == "vendor/pdf-engine.js" ? "pdf-engine.js" : pathName
-        guard names.contains(name), let location = Bundle.main.url(forResource: name, withExtension: nil), let data = try? Data(contentsOf: location) else { urlSchemeTask.didFailWithError(URLError(.fileDoesNotExist)); return }
-        let mime = name.hasSuffix(".js") ? "application/javascript" : name.hasSuffix(".css") ? "text/css" : name.hasSuffix(".svg") ? "image/svg+xml" : "text/html"
+        guard names.contains(name), let location = Bundle.main.resourceURL?.appendingPathComponent(name), let data = try? Data(contentsOf: location) else { urlSchemeTask.didFailWithError(URLError(.fileDoesNotExist)); return }
+        let mime = name.hasSuffix(".js") || name.hasSuffix(".mjs") ? "application/javascript" : name.hasSuffix(".css") ? "text/css" : name.hasSuffix(".svg") ? "image/svg+xml" : "text/html"
         urlSchemeTask.didReceive(URLResponse(url: url, mimeType: mime, expectedContentLength: data.count, textEncodingName: "utf-8"))
         urlSchemeTask.didReceive(data)
         urlSchemeTask.didFinish()
@@ -246,6 +246,7 @@ final class MusicViewController: UIViewController, WKScriptMessageHandler, WKNav
                 share.popoverPresentationController?.sourceView = web
                 share.popoverPresentationController?.sourceRect = CGRect(x: web.bounds.midX, y: 20, width: 1, height: 1)
                 present(share, animated: true)
+            case "pianoStudio": web.load(URLRequest(url: URL(string: "gocapp://bundle/piano/index.html")!))
             case "aiAssistant": UIApplication.shared.open(URL(string: apiOrigin + "/ai-free/index.html")!)
             case "help": UIApplication.shared.open(URL(string: apiOrigin + "/huong-dan")!)
             default: reply(id, false, "Thao tác chưa được hỗ trợ."); return

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#151923">
+  <meta name="author" content="NPT Duy">
+  <meta name="description" content="Đàn piano tương tác, luyện tập theo nốt MIDI và khuông nhạc chạy theo bài trên Góc Hợp Âm.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <title>Phòng đàn Piano · Góc Hợp Âm</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/piano/style.css?v=1">
+</head>
+<body>
+  <header class="bar">
+    <a class="logo" href="/" aria-label="Về Góc Hợp Âm">♫ <span>Góc Hợp Âm</span></a>
+    <div class="bar-title"><strong>Phòng đàn Piano</strong><small>NPT Duy · Luyện nhạc tương tác</small></div>
+    <nav class="bar-links" aria-label="Liên kết">
+      <a href="/ban-pho/">Kho bản phổ</a><a href="/">Trang chủ</a>
+    </nav>
+  </header>
+  <main>
+    <section class="library panel" aria-labelledby="library-heading">
+      <div class="section-heading"><div><span class="eyebrow">🎹 GÓC HỢP ÂM · PIANO STUDIO</span><h1 id="library-heading">Học đàn theo nốt nhạc</h1><p>Nhập MIDI thật trên thiết bị. Nghe, nhìn khuông nhạc và luyện phím sáng đồng bộ.</p></div>
+      <label class="primary upload" for="midi-file">↑ Mở tệp MIDI</label><input id="midi-file" type="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden></div>
+      <div class="library-tabs" role="group" aria-label="Thư viện">
+        <button type="button" data-filter="recent" aria-pressed="true">Đã nhập</button>
+        <button type="button" data-filter="favorites" aria-pressed="false">♡ Yêu thích</button>
+        <a href="/ban-pho/">♬ Kho sheet Góc Hợp Âm</a>
+      </div>
+      <div id="library-list" class="library-list" aria-live="polite"><p>Đang đọc các bản MIDI đã lưu trên thiết bị…</p></div>
+    </section>
+    <section class="player panel" aria-label="Phát bản nhạc">
+      <div class="player-title"><div><span class="eyebrow">BẢN ĐANG MỞ</span><h2 id="song-title">Chưa chọn bản MIDI</h2><p id="song-details">Bạn cũng có thể đàn ngay bằng bàn phím bên dưới.</p></div>
+        <button id="favorite" type="button" aria-pressed="false" title="Lưu yêu thích" disabled>♡ Yêu thích</button></div>
+      <div class="transport"><button id="restart" title="Về đầu" disabled>↺</button><button id="play" class="primary" aria-label="Phát MIDI" disabled>▶ Phát</button>
+        <button id="stop" title="Dừng" disabled>■</button><output id="clock">00:00 / 00:00</output></div>
+      <label class="sr-only" for="seek">Tua đến vị trí trong bản nhạc</label><input id="seek" type="range" min="0" max="1000" value="0" disabled>
+      <div class="config">
+        <label>Chế độ tập<select id="mode"><option value="listen">Nghe và nhìn phím sáng</option><option value="follow">Chạm đúng nốt để đi tiếp</option><option value="free">Đàn tự do</option></select></label>
+        <label>Âm sắc<select id="instrument"><option value="piano">Piano</option><option value="electric">Electric Piano</option><option value="organ">Organ</option><option value="strings">Strings</option><option value="synth">Synth</option></select></label>
+        <label>Tốc độ <output id="speed-label">100%</output><input id="speed" type="range" min="50" max="150" step="10" value="100"></label>
+        <label>Âm lượng <output id="volume-label">70%</output><input id="volume" type="range" min="0" max="100" step="5" value="70"></label>
+      </div>
+      <div class="practice-status" id="practice-status" role="status" aria-live="polite">Sẵn sàng.</div>
+    </section>
+    <section class="score-panel panel" aria-labelledby="score-heading">
+      <div class="section-heading"><div><h2 id="score-heading">🎼 Khuông nhạc</h2><p>Con trỏ theo vị trí MIDI · nốt bấm sáng trên đàn</p></div>
+        <div class="score-actions"><button id="download-xml" disabled>↓ MusicXML</button><button id="fullscreen" type="button" title="Toàn màn hình">⛶</button></div></div>
+      <div id="score-scroll"><div id="notation" aria-label="Khuông nhạc gồm khóa Sol và khóa Fa"><div class="empty-score">Mở một tệp MIDI để hiển thị khuông nhạc hai tay.</div></div></div>
+      <p id="score-status" class="note">Chỉ hiển thị nốt được đọc từ MIDI, không tự tạo danh sách bài hát giả.</p>
+    </section>
+    <section class="keys-panel panel" aria-labelledby="keys-heading">
+      <div class="section-heading"><div><h2 id="keys-heading">🎹 Bàn phím cảm ứng</h2><p>Đa điểm chạm · phím sáng khi phát · xoay ngang để có thêm không gian</p></div></div>
+      <div class="key-toolbar"><label>Số phím <select id="key-count"><option value="23">23</option><option value="49" selected>49</option><option value="61">61</option></select></label>
+        <label><input id="two-player" type="checkbox"> Hai người chơi</label>
+        <label><input id="sustain" type="checkbox"> Giữ tiếng (sustain)</label>
+        <button id="record" type="button" aria-pressed="false">⏺ Ghi âm đàn</button>
+        <button id="download-record" type="button" hidden>↓ Tải bản ghi</button></div>
+      <div id="keyboard-1" class="keyboard" aria-label="Bàn phím người chơi thứ nhất"></div>
+      <div id="keyboard-2" class="keyboard" aria-label="Bàn phím người chơi thứ hai" hidden></div>
+      <p class="key-hint">Âm thanh được tạo trực tiếp trên thiết bị qua Web Audio. Ghi âm chỉ thu phần đàn trong phòng này; không thu microphone.</p>
+    </section>
+  </main>
+  <footer>Góc Hợp Âm · Phòng đàn của NPT Duy · <a href="/">Về trang chủ</a></footer>
+  <script type="module" src="/piano/app.mjs?v=1"></script>
+</body>
+</html>

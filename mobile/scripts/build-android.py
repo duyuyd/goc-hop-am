@@ -50,7 +50,7 @@ if args.offline_qa:
     preview_xml=re.sub(r'android:versionName="([^"]+)"',r'android:versionName="\1-offline-qa"',preview_xml)
 preview_manifest.write_text(preview_xml)
 run(tools/'aapt2','link','-o',work/'base.apk','--manifest',preview_manifest,'-I',args.android_jar,work/'resources.zip')
-assets=['index.html','bundle.js','app.css','icon.svg','player.html','player.js','vendor/pdf-engine.js','vendor/PDFJS-LICENSE.txt']
+assets=['index.html','bundle.js','app.css','icon.svg','player.html','player.js','vendor/pdf-engine.js','vendor/PDFJS-LICENSE.txt','piano/index.html','piano/style.css','piano/app.mjs','piano/midi.mjs','ban-pho/vendor/opensheetmusicdisplay-2.3.0.min.js']
 with zipfile.ZipFile(work/'base.apk','a',zipfile.ZIP_DEFLATED) as z:
     z.write(work/'dex/classes.dex','classes.dex')
     for name in assets:z.write(root/'public/mobile'/name,'assets/'+name)

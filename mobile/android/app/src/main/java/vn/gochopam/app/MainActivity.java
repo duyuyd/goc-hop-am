@@ -15,6 +15,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Button;
 import android.webkit.WebChromeClient;
+import android.webkit.ValueCallback;
 import android.webkit.WebMessage;
 import android.webkit.WebMessagePort;
 import android.content.res.Configuration;
@@ -45,6 +46,7 @@ public final class MainActivity extends Activity {
   private static final String LOCAL = "https://app.gochopam.local/";
   private static final String API = "https://gochopam.pages.dev";
   private WebView web;
+  private ValueCallback<Uri[]> pianoFileCallback;
   private WebView printWeb;
   private String textRequest=null;
   private byte[] textOutput;
@@ -91,16 +93,24 @@ public final class MainActivity extends Activity {
     android.webkit.CookieManager.getInstance().setAcceptCookie(false);
     android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
     web.addJavascriptInterface(new Bridge(),"GocAndroid");
-    web.setWebChromeClient(new WebChromeClient(){@Override public void onPermissionRequest(android.webkit.PermissionRequest request){studio.webPermission(request);}});
+    web.setWebChromeClient(new WebChromeClient(){
+      @Override public void onPermissionRequest(android.webkit.PermissionRequest request){studio.webPermission(request);}
+      @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> callback,FileChooserParams params){
+        if(pianoFileCallback!=null)pianoFileCallback.onReceiveValue(null);
+        pianoFileCallback=callback;
+        try{Intent chooser=params.createIntent();chooser.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(chooser,701);return true;}
+        catch(Exception e){pianoFileCallback.onReceiveValue(null);pianoFileCallback=null;return false;}
+      }
+    });
     web.setWebViewClient(new WebViewClient(){
-      @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){return true;}
+      @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){Uri target=request.getUrl();String path=target.getPath();if(request.isForMainFrame()&&"https".equals(target.getScheme())&&"app.gochopam.local".equals(target.getHost())){if("/".equals(path)||"/index.html".equals(path)||"/piano/index.html".equals(path))return false;if("/ban-pho/".equals(path)){startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(API+"/ban-pho/")));return true;}}return true;}
       @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest request){
         Uri u=request.getUrl();
         if(!"https".equals(u.getScheme())||!"app.gochopam.local".equals(u.getHost()))return blocked();
         String path=u.getPath();
         String name="/".equals(path)?"index.html":path==null?"":path.substring(1);
-        if(!name.matches("index\\.html|bundle\\.js|app\\.css|icon\\.svg|vendor/pdf-engine\\.js|vendor/PDFJS-LICENSE\\.txt"))return blocked();
-        String mime=name.endsWith(".js")?"application/javascript":name.endsWith(".css")?"text/css":name.endsWith(".svg")?"image/svg+xml":"text/html";
+        if(!name.matches("index\\.html|bundle\\.js|app\\.css|icon\\.svg|vendor/pdf-engine\\.js|vendor/PDFJS-LICENSE\\.txt|piano/(index\\.html|app\\.mjs|midi\\.mjs|style\\.css)|ban-pho/vendor/opensheetmusicdisplay-2\\.3\\.0\\.min\\.js"))return blocked();
+        String mime=(name.endsWith(".js")||name.endsWith(".mjs"))?"application/javascript":name.endsWith(".css")?"text/css":name.endsWith(".svg")?"image/svg+xml":"text/html";
         try{return new WebResourceResponse(mime,"UTF-8",200,"OK",Collections.singletonMap("Cache-Control","no-store"),getAssets().open(name));}catch(Exception e){return blocked();}
       }
     });
@@ -108,7 +118,7 @@ public final class MainActivity extends Activity {
     web.loadUrl(LOCAL);
   }
   private WebResourceResponse blocked(){return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));}
-  private void back(){if(videoWeb!=null){closeVideo(true);return;}web.evaluateJavascript("window.GocBack ? window.GocBack() : false",value->{if(!"true".equals(value))finish();});}
+  private void back(){if(videoWeb!=null){closeVideo(true);return;}if(web.getUrl()!=null&&web.getUrl().endsWith("/piano/index.html")){web.loadUrl(LOCAL);return;}web.evaluateJavascript("window.GocBack ? window.GocBack() : false",value->{if(!"true".equals(value))finish();});}
   private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
   private void closeVideo(boolean notify){
     if(videoPorts!=null){for(WebMessagePort p:videoPorts)p.close();videoPorts=null;}
@@ -145,7 +155,7 @@ public final class MainActivity extends Activity {
   void stopSpeech(){if(singing!=null)singing.stop();}
   boolean studioBusy(){return studio!=null&&studio.busy();}
   @Override public void onRequestPermissionsResult(int code,String[] names,int[] results){super.onRequestPermissionsResult(code,names,results);studio.permissions(code,names,results);singing.permissions(code,results);}
-  @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if(code==501||code==502){final String requestId=textRequest;final byte[] output=textOutput;final boolean audio=readingAudio;readingAudio=false;textRequest=null;textOutput=null;if(requestId==null)return;if(result!=RESULT_OK||data==null||data.getData()==null){reply(requestId,true,"");return;}final Uri uri=data.getData();network.execute(()->{try{if(code==501){try(InputStream in=getContentResolver().openInputStream(uri)){if(audio)reply(requestId,true,new JSONObject().put("base64",android.util.Base64.encodeToString(read(in,3000000),android.util.Base64.NO_WRAP)));else reply(requestId,true,new String(read(in,250000),StandardCharsets.UTF_8));}}else{try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)){if(out==null||output==null)throw new Exception();out.write(output);}reply(requestId,true,true);}}catch(Exception e){reply(requestId,false,audio?"Chưa đọc được tệp đã chọn (tối đa 3 MB).":"Chưa đọc hoặc lưu được tệp văn bản (tối đa 250 KB).");}});return;}studio.activityResult(code,result,data);}
+  @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if(code==701){ValueCallback<Uri[]> callback=pianoFileCallback;pianoFileCallback=null;if(callback!=null)callback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result,data));return;}if(code==501||code==502){final String requestId=textRequest;final byte[] output=textOutput;final boolean audio=readingAudio;readingAudio=false;textRequest=null;textOutput=null;if(requestId==null)return;if(result!=RESULT_OK||data==null||data.getData()==null){reply(requestId,true,"");return;}final Uri uri=data.getData();network.execute(()->{try{if(code==501){try(InputStream in=getContentResolver().openInputStream(uri)){if(audio)reply(requestId,true,new JSONObject().put("base64",android.util.Base64.encodeToString(read(in,3000000),android.util.Base64.NO_WRAP)));else reply(requestId,true,new String(read(in,250000),StandardCharsets.UTF_8));}}else{try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)){if(out==null||output==null)throw new Exception();out.write(output);}reply(requestId,true,true);}}catch(Exception e){reply(requestId,false,audio?"Chưa đọc được tệp đã chọn (tối đa 3 MB).":"Chưa đọc hoặc lưu được tệp văn bản (tối đa 250 KB).");}});return;}studio.activityResult(code,result,data);}
   @SuppressWarnings("deprecation") @Override public void onBackPressed(){back();}
   void reply(String id,boolean ok,Object value){
     final String encoded=value==null?"null":value instanceof JSONObject?value.toString():value instanceof Boolean?value.toString():JSONObject.quote(String.valueOf(value));
@@ -202,6 +212,7 @@ public final class MainActivity extends Activity {
           switch(action){
             case "videoLayout":videoExtent=Math.max(200,Math.min(420,args.optInt("size",200)));arrange();break;
             case "scoreLibrary":startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(API+"/ban-pho/")));break;
+            case "pianoStudio":web.loadUrl(LOCAL+"piano/index.html");break;
             case "readAudio":if(textRequest!=null)throw new Exception();textRequest=requestId;readingAudio=true;Intent pickAudio=new Intent(Intent.ACTION_OPEN_DOCUMENT);String fileKind=args.optString("kind","audio");pickAudio.setType("pdf".equals(fileKind)?"application/pdf":"audio".equals(fileKind)?"audio/*":"*/*");pickAudio.addCategory(Intent.CATEGORY_OPENABLE);try{startActivityForResult(pickAudio,501);}catch(Exception e){textRequest=null;readingAudio=false;throw e;}return;
             case "readText":if(textRequest!=null)throw new Exception();textRequest=requestId;Intent pickText=new Intent(Intent.ACTION_OPEN_DOCUMENT);pickText.setType("*/*");pickText.addCategory(Intent.CATEGORY_OPENABLE);try{startActivityForResult(pickText,501);}catch(Exception e){textRequest=null;throw e;}return;
             case "saveText":if(textRequest!=null)throw new Exception();String fileText=args.getString("text"),fileName=args.optString("name","Goc_Hop_Am_Sheet.json");if(fileText.getBytes(StandardCharsets.UTF_8).length>1500000||!fileName.matches("[A-Za-z0-9_-]{1,80}\\.(json|musicxml)"))throw new Exception();textRequest=requestId;textOutput=fileText.getBytes(StandardCharsets.UTF_8);Intent saveText=new Intent(Intent.ACTION_CREATE_DOCUMENT);saveText.setType(fileName.endsWith(".musicxml")?"application/vnd.recordare.musicxml+xml":"application/json");saveText.addCategory(Intent.CATEGORY_OPENABLE);saveText.putExtra(Intent.EXTRA_TITLE,fileName);try{startActivityForResult(saveText,502);}catch(Exception e){textRequest=null;textOutput=null;throw e;}return;
