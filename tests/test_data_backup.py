@@ -34,7 +34,7 @@ class BackupSafetyTests(unittest.TestCase):
             file_path.write_bytes(b"goc-hop-am-backup")
             self.assertEqual(
                 backup.sha256_file(file_path),
-                "5df7e2b34e96fa2c7d58c9e844b7a2dc",  # replaced below by runtime assertion
+                "e3eae9e838623e4bf00585795b03c660d9ccadc1a51eedf33b88857c9654e039",
             )
 
     def test_configuration_rejects_same_source_and_destination_endpoint(self):
