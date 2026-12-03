@@ -21,7 +21,9 @@ The public static `public/ban-pho/catalog.json` is a small catalog, not the whol
 
 ## Why the workflow is disabled by default
 
-The workflow is triggered daily at 04:30 Vietnam time, but the scheduled job runs only when GitHub Actions variable `DATA_BACKUP_ENABLED` is exactly `true`. Manual runs require `confirm_backup=true` and the selected ref must be `main`. Pull requests run only local safety tests; they never receive production credentials or run exports.
+The workflow is triggered daily at 04:30 Vietnam time, but the production job requires BOTH GitHub Actions variables `PRODUCTION_BACKUP_SOURCE_VERIFIED=true` and (for scheduled runs) `DATA_BACKUP_ENABLED=true`. Manual runs also require `confirm_backup=true` and the selected ref must be `main`. Pull requests run only local safety tests; they never receive production credentials or run exports.
+
+**Current production-source blocker (2026-12-03):** the Cloudflare Dashboard inspection of the existing `gochopam` Pages project showed no runtime bindings configured; it exposed no D1 database name/UUID or R2 bucket name. The repository's `.openai/hosting.json` and `MAINTENANCE.md` identify the app's actual backend as the existing Sites project, with `DB` and `BUCKET` bindings there, while Pages is only the public front. Therefore the Cloudflare account ID alone is not enough to identify the correct production database/bucket. Do **not** set `PRODUCTION_BACKUP_SOURCE_VERIFIED=true`, do not guess a D1 UUID or R2 bucket, and do not run this Wrangler workflow until the actual Sites backend export mechanism and exact backing resources are verified. The code here is a guarded Cloudflare D1/R2 backup implementation, not proof that the current Sites backend has been backed up.
 
 Cloudflare's D1 export operation can make the database temporarily unavailable while the export is in progress. The selected schedule is outside typical peak hours, but the owner should still review the expected availability impact before enabling it. See Cloudflare's [D1 export API](https://developers.cloudflare.com/api/resources/d1/subresources/database/methods/export/) and [D1 import/export guide](https://developers.cloudflare.com/d1/best-practices/import-export-data/).
 
@@ -31,7 +33,7 @@ Configure these repository variables:
 
 | Variable | Meaning |
 |---|---|
-| `DATA_BACKUP_ENABLED` | Set to `true` only after a successful manual backup and restore rehearsal |
+| `PRODUCTION_BACKUP_SOURCE_VERIFIED` | Keep unset/false until the existing Sites backend's exact production D1/R2 resources and export route are verified; currently NOT verified |\n| `DATA_BACKUP_ENABLED` | Set to `true` only after a successful manual backup and restore rehearsal |
 | `CF_ACCOUNT_ID` | Cloudflare account ID owning the source D1 and R2 |
 | `D1_DATABASE_NAME` | Exact Wrangler D1 database name |
 | `D1_DATABASE_ID` | UUID of the existing production D1 database |
@@ -59,7 +61,7 @@ Generate an age key pair on a trusted offline device. Put only the public recipi
 
 ## First activation procedure
 
-1. Verify the Cloudflare account ID, existing D1 database name/UUID and existing R2 bucket name in the owner's Cloudflare dashboard. Do not infer these from a Sites project ID.
+1. Resolve the existing Sites backend's actual D1/R2 resources first. The current Cloudflare Pages project shows no runtime D1/R2 bindings, so do not infer the backend resources from the Pages project ID or Cloudflare account ID. Do not proceed with this Wrangler workflow until the correct backend export path is known.
 2. Create the independent destination bucket in a different provider or account. Enable versioning/retention if supported; do not point the destination at the source account's R2 endpoint.
 3. Create least-privilege source read credentials and destination write/read credentials.
 4. Configure the variables and secrets listed above. Keep `DATA_BACKUP_ENABLED` unset or false for now.
