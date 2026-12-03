@@ -46,6 +46,7 @@ jobs:
     # configuring and testing the independent destination and credentials.
     if: >-
       github.ref == 'refs/heads/main' &&
+      vars.PRODUCTION_BACKUP_SOURCE_VERIFIED == 'true' &&
       ((github.event_name == 'schedule' && vars.DATA_BACKUP_ENABLED == 'true') ||
       (github.event_name == 'workflow_dispatch' && inputs.confirm_backup == true))
     runs-on: ubuntu-latest
