@@ -11,6 +11,11 @@ on:
         required: true
         type: boolean
         default: false
+  pull_request:
+    paths:
+      - 'scripts/data_backup.py'
+      - 'tests/test_data_backup.py'
+      - '.github/workflows/encrypted-data-backup.yml'
 
 permissions:
   contents: read
@@ -20,12 +25,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  backup-tests:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test backup safety helpers without production credentials
+        run: |
+          python -m py_compile scripts/data_backup.py
+          python -m unittest discover -s tests -p 'test_data_backup.py' -v
+
   backup:
     # Schedule remains inert until the owner enables DATA_BACKUP_ENABLED after
     # configuring and testing the independent destination and credentials.
     if: >-
-      (github.event_name == 'schedule' && vars.DATA_BACKUP_ENABLED == 'true') ||
-      (github.event_name == 'workflow_dispatch' && inputs.confirm_backup == true)
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'schedule' && vars.DATA_BACKUP_ENABLED == 'true') ||
+      (github.event_name == 'workflow_dispatch' && inputs.confirm_backup == true))
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
