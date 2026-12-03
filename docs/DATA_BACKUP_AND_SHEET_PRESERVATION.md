@@ -33,7 +33,8 @@ Configure these repository variables:
 
 | Variable | Meaning |
 |---|---|
-| `PRODUCTION_BACKUP_SOURCE_VERIFIED` | Keep unset/false until the existing Sites backend's exact production D1/R2 resources and export route are verified; currently NOT verified |\n| `DATA_BACKUP_ENABLED` | Set to `true` only after a successful manual backup and restore rehearsal |
+| `PRODUCTION_BACKUP_SOURCE_VERIFIED` | Keep unset/false until the existing Sites backend's exact production D1/R2 resources and export route are verified; currently NOT verified |
+| `DATA_BACKUP_ENABLED`
 | `CF_ACCOUNT_ID` | Cloudflare account ID owning the source D1 and R2 |
 | `D1_DATABASE_NAME` | Exact Wrangler D1 database name |
 | `D1_DATABASE_ID` | UUID of the existing production D1 database |
