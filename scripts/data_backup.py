@@ -294,6 +294,86 @@ def upload_archive(args: argparse.Namespace) -> None:
     }, ensure_ascii=False))
 
 
+
+def restore_r2(args: argparse.Namespace) -> None:
+    """Restore into an empty, separately provisioned test bucket only."""
+    endpoint = required("RESTORE_S3_ENDPOINT").rstrip("/")
+    bucket = required("RESTORE_S3_BUCKET")
+    access_key = required("RESTORE_S3_ACCESS_KEY_ID")
+    secret_key = required("RESTORE_S3_SECRET_ACCESS_KEY")
+    region = os.environ.get("RESTORE_S3_REGION", "auto").strip() or "auto"
+    parsed = urlparse(endpoint)
+    source_endpoint = f"https://{required('CF_ACCOUNT_ID')}.r2.cloudflarestorage.com"
+    source_bucket = required("R2_SOURCE_BUCKET")
+    if parsed.scheme != "https" or not parsed.hostname:
+        raise ValueError("RESTORE_S3_ENDPOINT must be HTTPS.")
+    if parsed.hostname.lower() == urlparse(source_endpoint).hostname.lower() or bucket == source_bucket:
+        raise ValueError("Restore target must be a separate test bucket, not the production source bucket.")
+
+    client = make_s3_client(endpoint, access_key, secret_key, region)
+    existing = client.list_objects_v2(Bucket=bucket, MaxKeys=1)
+    if existing.get("Contents"):
+        raise ValueError("Restore target bucket must be empty; refusing to overwrite existing objects.")
+
+    payload = Path(args.payload_root).resolve()
+    root = payload / "storage" / "r2"
+    manifest_path = payload / "storage" / "r2-manifest.json"
+    if not root.is_dir() or not manifest_path.is_file():
+        raise ValueError("Extracted backup is missing the R2 object tree or manifest.")
+    entries = json.loads(manifest_path.read_text(encoding="utf-8"))
+    restored = 0
+    for entry in entries:
+        key = entry["key"]
+        source_file = safe_object_path(root, key)
+        if not source_file.is_file() or source_file.stat().st_size != int(entry["size"]):
+            raise ValueError(f"Backup object is missing or has the wrong size: {key!r}")
+        options = {
+            "Bucket": bucket,
+            "Key": key,
+            "Body": source_file.open("rb"),
+            "ContentLength": int(entry["size"]),
+            "Metadata": entry.get("user_metadata") or {},
+        }
+        for field, value in (
+            ("ContentType", entry.get("content_type")),
+            ("ContentEncoding", entry.get("content_encoding")),
+            ("ContentLanguage", entry.get("content_language")),
+            ("ContentDisposition", entry.get("content_disposition")),
+            ("CacheControl", entry.get("cache_control")),
+            ("WebsiteRedirectLocation", entry.get("website_redirect_location")),
+        ):
+            if value:
+                options[field] = value
+        if entry.get("expires"):
+            options["Expires"] = datetime.fromisoformat(entry["expires"].replace("Z", "+00:00"))
+        body = options["Body"]
+        try:
+            client.put_object(**options)
+        finally:
+            body.close()
+
+        check = client.get_object(Bucket=bucket, Key=key)
+        digest = hashlib.sha256()
+        received = 0
+        body = check["Body"]
+        try:
+            for chunk in iter(lambda: body.read(1024 * 1024), b""):
+                digest.update(chunk)
+                received += len(chunk)
+        finally:
+            body.close()
+        if received != int(entry["size"]) or digest.hexdigest() != entry["sha256"]:
+            raise RuntimeError(f"Restored object verification failed: {key!r}")
+        restored += 1
+    print(json.dumps({
+        "status": "verified",
+        "restore_target_bucket": bucket,
+        "objects_restored": restored,
+        "source_objects": len(entries),
+        "note": "Only the separately specified empty target bucket was written; production source was not modified.",
+    }, ensure_ascii=False))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="command", required=True)
@@ -305,6 +385,8 @@ def main() -> None:
     upload = sub.add_parser("upload", help="Upload an age-encrypted archive and read it back for SHA-256 verification.")
     upload.add_argument("--archive", required=True)
     upload.add_argument("--commit", default="unknown")
+    restore = sub.add_parser("restore-r2", help="Restore into a separately provisioned empty test bucket.")
+    restore.add_argument("--payload-root", required=True, help="Extracted goc-hop-am folder from the decrypted archive.")
     args = parser.parse_args()
 
     if args.command == "validate":
@@ -314,6 +396,8 @@ def main() -> None:
         create_archive(args)
     elif args.command == "upload":
         upload_archive(args)
+    elif args.command == "restore-r2":
+        restore_r2(args)
 
 
 if __name__ == "__main__":
