@@ -2,7 +2,7 @@
 // This module gracefully degrades when the Sites API blocks cross-origin requests.
 import {matchSheets,safeSourceUrl} from "./sources.mjs?v=32";
 import {trustedPdf} from "./registry.mjs";
-import {catalogSongRef} from "/mobile/logic.js?v=143";
+import {catalogSongRef} from "../mobile/logic.js?v=143";
 export const CATALOG_ENDPOINT="/api/catalog";
 export function parseCatalog(payload){
  if(!payload||!Array.isArray(payload.items))return [];
