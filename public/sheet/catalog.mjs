@@ -2,6 +2,7 @@
 // This module gracefully degrades when the Sites API blocks cross-origin requests.
 import {matchSheets,safeSourceUrl} from "./sources.mjs?v=32";
 import {trustedPdf} from "./registry.mjs";
+import {catalogSongRef} from "/mobile/logic.js?v=143";
 export const CATALOG_ENDPOINT="/api/catalog";
 export function parseCatalog(payload){
  if(!payload||!Array.isArray(payload.items))return [];
@@ -32,7 +33,7 @@ export function attachCatalog(target=document){
   if(q.length<3){status.textContent="Nhập ít nhất 3 ký tự để tra bài.";return}
   status.textContent="Đang tìm trong kho bài...";
   controller=new AbortController();
-  const url=new URL(CATALOG_ENDPOINT, location.origin);url.searchParams.set("mode","search");url.searchParams.set("q",q);
+  const url=new URL(CATALOG_ENDPOINT, location.origin);url.searchParams.set("mode","search");url.searchParams.set("q",q);url.searchParams.set("surface","web");
   try{
    const response=await fetch(url,{signal:controller.signal,headers:{"Accept":"application/json"}});
    if(!response.ok)throw Error("API "+response.status);
@@ -45,8 +46,11 @@ export function attachCatalog(target=document){
     const matches=matchSheets(row).filter(score=>score.format==="pdf-direct"?trustedPdf(score.url):safeSourceUrl(score.url));
     for(const [index,score] of matches.entries()){
       const link=node("a",(score.format==="pdf-direct"?"Mở PDF":"Mở trang bản phổ")+(matches.length>1?" "+(index+1):"")+" ↗");
-      link.href=score.sourceId==="hav"?"/?"+new URLSearchParams({song:score.url.replace("/sheet/song/","/chord/song/"),panel:"sheet"}):score.url;
-      if(score.sourceId!=="hav"){link.target="_blank";link.rel="noopener noreferrer";}
+      if(score.sourceId==="hav"){
+       const reference=catalogSongRef(score.url.replace("/sheet/song/","/chord/song/"));
+       if(!reference)continue;
+       link.href="/?"+new URLSearchParams({song:reference,panel:"sheet"});
+      }else{link.href=score.url;link.target="_blank";link.rel="noopener noreferrer";}
       card.append(link);
     }
     if(!matches.length)card.append(node("p","Chưa đối chiếu được sheet theo nhạc sĩ.","note"));
