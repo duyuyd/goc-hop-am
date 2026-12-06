@@ -2,7 +2,7 @@ import {env} from 'cloudflare:workers';
 import {browseDirectory} from '../../../lib/music-discovery.mjs';
 import {sourceSheet,sheetPdf,sheetImage,pdfChunk} from '../../../lib/source-sheets.mjs';
 import {publicLimit} from '../../../lib/security';
-import {parseCatalogSongRef} from '../../../lib/public-song-ref.mjs';
+import {parseCatalogSongRef,publicCatalog} from '../../../lib/public-song-ref.mjs';
 export const dynamic='force-dynamic';
 export async function GET(request:Request){
  const limited=publicLimit(request,'song-sheet',160);if(limited)return limited;
@@ -12,7 +12,8 @@ export async function GET(request:Request){
    const page=Number(query.get('page')||0);
    if(!Number.isInteger(page)||page<0||page>2000)return Response.json({error:'Trang không hợp lệ.'},{status:400});
    const data=await browseDirectory(new URLSearchParams({view:'sheets',page:String(page)}),env.DB);
-   return Response.json({...data,error:data.status==='unavailable'?'Chưa tải được danh mục bản phổ.':undefined},{status:data.status==='unavailable'?503:200,headers:{'Cache-Control':data.stale?'no-store':'public, max-age=120'}});
+   const result={...data,error:data.status==='unavailable'?'Chưa tải được danh mục bản phổ.':undefined};
+   return Response.json(query.get('surface')==='web'?publicCatalog(result):result,{status:data.status==='unavailable'?503:200,headers:{'Cache-Control':data.stale?'no-store':'public, max-age=120'}});
   }
   const reference=query.get('url')||'',catalogSong=parseCatalogSongRef(reference);
   const url=catalogSong?.url||reference;
