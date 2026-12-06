@@ -32,7 +32,8 @@ test('sheet discovery keeps source metadata but routes third-party-only entries 
   const catalog=read('public/sheet/catalog.mjs');
   assert.match(sheet,/s\.sourceId==='hav'/);
   assert.match(sheet,/Đọc bản phổ tại Góc Hợp Âm/);
-  assert.match(catalog,/score\.sourceId==="hav"\?/);
+  assert.match(catalog,/score\.sourceId==="hav"\s*\{/);
+  assert.match(catalog,/catalogSongRef\(score\.url\.replace/);
   assert.match(catalog,/panel:"sheet"/);
   assert.doesNotMatch(sheet,/Hợp\s*Âm\s*Việt/i);
 });
