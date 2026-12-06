@@ -19,9 +19,14 @@ export function youtubeId(value='') {
 
 export function youtubeEmbed(value,origin) {
  const id=youtubeId(value);if(!id)return null;
- const url=new URL('https://www.youtube-nocookie.com/embed/'+id);
+ const url=new URL('https://www.youtube.com/embed/'+id);
  url.search=new URLSearchParams({playsinline:'1',controls:'1',rel:'0',autoplay:'0',enablejsapi:'1',origin:new URL(origin).origin}).toString();
  return url.href;
+}
+
+export function youtubeWatchUrl(value) {
+ const id=youtubeId(value);
+ return id?'https://www.youtube.com/watch?v='+encodeURIComponent(id):null;
 }
 
 export function songVideos(song={}) {
