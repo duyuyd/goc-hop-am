@@ -98,7 +98,7 @@ test('web catalog hides upstream source and URL while legacy clients retain raw 
     const web = await GET(new Request('https://test.example/api/catalog?'+params));
     assert.equal(web.status,200);
     const webData = await web.json();
-    assert.equal(webData.items[0].url,'goc-bai:nang-tho:W8IU6E0B');
+    assert.equal(webData.items[0].url,'goc-bai:source-mask-fixture:SMASK001');
     assert.equal(Object.hasOwn(webData.items[0],'source'),false);
     assert.equal(Object.hasOwn(webData.items[0],'sourceUrl'),false);
     assert.equal(Object.hasOwn(webData,'source'),false);
@@ -111,7 +111,7 @@ test('web catalog hides upstream source and URL while legacy clients retain raw 
     assert.equal(JSON.parse(stored.payload).items[0].source,'Hợp Âm Việt');
 
     const reader=(await import('../app/api/reader/route.ts')).GET;
-    const songHtml='<h1>Nàng thơ</h1><a href="/chord/composer/1/hoang-dung">Hoàng Dũng</a><span id="currentRhythmLabel">Ballad</span><button id="song-tone">[C]</button><div id="lyric-version-0">[C]Một câu trong bài hát<br>[G]Một câu tiếp theo</div>';
+    const songHtml='<h1>Source Mask Fixture</h1><a href="/chord/composer/1/fixture">Fixture composer</a><span id="currentRhythmLabel">Ballad</span><button id="song-tone">[C]</button><div id="lyric-version-0">[C]Một câu trong bài hát<br>[G]Một câu tiếp theo</div>';
     globalThis.fetch=async()=>new Response(songHtml);
     const ref='goc-bai:source-mask-fixture:SMASK001';
     const opened=await reader(new Request('https://test.example/api/reader?catalog='+encodeURIComponent(ref)));
@@ -123,7 +123,7 @@ test('web catalog hides upstream source and URL while legacy clients retain raw 
     assert.equal(JSON.stringify(openedData).includes('hopamviet.vn'),false);
     const readerCache=sql.prepare("SELECT payload FROM music_cache WHERE key LIKE 'reader:v2:%'").get();
     assert.equal(JSON.parse(readerCache.payload).song.source,'Hợp Âm Việt');
-    assert.equal(JSON.parse(readerCache.payload).song.sourceUrl,'https://hopamviet.vn/chord/song/nang-tho/W8IU6E0B.html');
+    assert.equal(JSON.parse(readerCache.payload).song.sourceUrl,'https://hopamviet.vn/chord/song/source-mask-fixture/SMASK001.html');
   } finally {
     globalThis.fetch=oldFetch;
   }
