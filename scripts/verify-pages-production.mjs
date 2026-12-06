@@ -1,39 +1,75 @@
-// Production verification: never conflate a green GitHub build with a live Cloudflare deployment.
-const origin = 'https://gochopam.pages.dev';
-const checks = [
-  {path:'/kham-pha/',must:['Kho bản phổ Góc Hợp Âm','/kham-pha/directory.js?v=3'],mustNot:['Danh mục tại Hợp Âm Việt']},
-  {path:'/kham-pha/directory.js?v=3',must:["fetch('/ban-pho/catalog.json'","renderSheetRow(score)"],mustNot:["Danh mục tại Hợp Âm Việt"]},
-  {path:'/ban-pho/',must:['Sheet nhạc & bản phổ','id="saved-only"','/ban-pho/library.js?v=9'],mustNot:['Nguồn · hopamviet.vn']},
-  {path:'/ban-pho/library.js?v=9',must:["query.get('score')","goc-saved-sheets-v1"],mustNot:[]},
-];
+// Verify that the public Pages hostname is a gateway to the live Sites application.
+const origin = new URL(process.env.GOCHOPAM_ORIGIN || "https://gochopam.pages.dev").origin;
+const version = process.env.GITHUB_SHA || "production";
 
-async function probe(){
- const failures=[];
- for(const {path,must,mustNot} of checks){
-  const url=origin+path+(path.includes('?')?'&':'?')+'verify='+encodeURIComponent(process.env.GITHUB_SHA||'production');
-  try{
-   const result=await fetch(url,{headers:{'Accept':'text/html,application/javascript,*/*','Cache-Control':'no-cache'},signal:AbortSignal.timeout(15000)});
-   const html=await result.text();
-   const missing=must.filter(part=>!html.includes(part));
-   const forbidden=mustNot.filter(part=>html.includes(part));
-   if(!result.ok||missing.length||forbidden.length){
-    failures.push({path,http:result.status,missing,forbidden,length:html.length});
-   }
-  }catch(error){failures.push({path,error:String(error)})}
- }
- return failures;
+async function fetchPublic(path) {
+  const url = new URL(path, origin);
+  url.searchParams.set("__verify", version);
+  return fetch(url, {
+    headers: {
+      Accept: "text/html,application/json,text/plain,*/*",
+      "Cache-Control": "no-cache",
+    },
+    signal: AbortSignal.timeout(20000),
+  });
 }
 
-let failures=[];
-for(let attempt=1;attempt<=8;attempt++){
- failures=await probe();
- if(!failures.length){
-  console.log('PASS: Cloudflare production serves own-branded sheet UI and in-site reader on both routes.');
-  process.exit(0);
- }
- console.error('Production not synchronized, attempt '+attempt+'/8:',JSON.stringify(failures));
- if(attempt<8)await new Promise(resolve=>setTimeout(resolve,15000));
+async function probe() {
+  const failures = [];
+
+  try {
+    const response = await fetchPublic("/");
+    const html = await response.text();
+    if (!response.ok || !html.includes("<title>Góc Hợp Âm")) {
+      failures.push({path:"/",status:response.status,hasTitle:html.includes("<title>Góc Hợp Âm")});
+    }
+  } catch (error) {
+    failures.push({path:"/",error:String(error)});
+  }
+
+  try {
+    const response = await fetchPublic("/api/public-config");
+    const data = response.ok ? await response.json() : null;
+    if (!response.ok || !data || typeof data.release !== "string") {
+      failures.push({path:"/api/public-config",status:response.status,validConfig:!!data});
+    }
+  } catch (error) {
+    failures.push({path:"/api/public-config",error:String(error)});
+  }
+
+  try {
+    const response = await fetchPublic("/api/catalog?mode=home");
+    const data = response.ok ? await response.json() : null;
+    if (!response.ok || !Array.isArray(data?.items) || data.items.length === 0 ||
+        !Number.isFinite(Number(data.total)) || Number(data.total) < data.items.length) {
+      failures.push({path:"/api/catalog?mode=home",status:response.status,items:data?.items?.length??null,total:data?.total??null});
+    }
+  } catch (error) {
+    failures.push({path:"/api/catalog?mode=home",error:String(error)});
+  }
+
+  try {
+    const response = await fetchPublic("/robots.txt");
+    const body = await response.text();
+    if (!response.ok || !body.includes("Sitemap:")) {
+      failures.push({path:"/robots.txt",status:response.status,hasSitemap:body.includes("Sitemap:")});
+    }
+  } catch (error) {
+    failures.push({path:"/robots.txt",error:String(error)});
+  }
+
+  return failures;
 }
-console.error('FAIL: Cloudflare Pages does not serve code already merged to GitHub main.');
-console.error('Inspect the existing Cloudflare Pages project: production branch, connected repo, latest deployment commit, build/output, and redeploy. Do not create a replacement project.');
+
+let failures = [];
+for (let attempt = 1; attempt <= 5; attempt++) {
+  failures = await probe();
+  if (!failures.length) {
+    console.log("PASS: Pages root, public config, cached catalog and robots.txt are served through the Sites backend.");
+    process.exit(0);
+  }
+  console.error("Pages gateway not ready, attempt " + attempt + "/5:", JSON.stringify(failures));
+  if (attempt < 5) await new Promise(resolve => setTimeout(resolve, 10000));
+}
+console.error("FAIL: gochopam.pages.dev is not forwarding all public requests to the Sites backend.");
 process.exit(1);
