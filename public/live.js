@@ -69,7 +69,7 @@ async function load({scroll=false,force=false}={}){
  if(!force&&clientCache.has(key)){pending(false);draw(clientCache.get(key));return}
  controller=new AbortController();const signal=controller.signal;pending(true);$('results').innerHTML='';$('pagination').hidden=true;$('count').textContent='';
  try{
-  const response=await fetch(state.mode==='sheets'?'/api/song-sheet?list=1&page='+state.page:'/api/catalog?'+p,{signal});
+  const response=await fetch(state.mode==='sheets'?'/api/song-sheet?list=1&page='+state.page:'/api/catalog?'+p+'&surface=web',{signal});
   const data=await response.json();if(!response.ok)throw new Error(data.error);if(ticket!==request)return;
   if(data.items?.length&&!data.fallback&&!data.stale&&!data.items.some(song=>song.local)){clientCache.set(key,data);if(clientCache.size>30)clientCache.delete(clientCache.keys().next().value)}
   pending(false);
@@ -191,7 +191,7 @@ function setup(data){home=data;genres=data.genres||[];data.items.forEach(s=>regi
 async function refreshTrending() {
  const host=$('popular-home-list');if(!host)return;
  try{
-  const response=await fetch('/api/catalog?mode=hot');
+  const response=await fetch('/api/catalog?'+new URLSearchParams({mode:'hot',surface:'web'}));
   if(!response.ok)throw new Error('hot_catalog_unavailable');
   const data=await response.json();
   const songs=Array.isArray(data?.items)?data.items.filter(s=>typeof s.title==='string'&&s.title.trim()&&valid(s.url)).slice(0,10):[];
@@ -211,7 +211,7 @@ async function refreshTrending() {
   host.replaceChildren(item);
  }
 }
-async function refreshHome(){try{const response=await fetch('/api/catalog?mode=home');if(!response.ok)return;const data=await response.json();if(!data.items?.length)return;setup(data);filters();if(state.mode==='home'&&!state.q&&!state.genre)draw(data)}catch{}}
+async function refreshHome(){try{const response=await fetch('/api/catalog?'+new URLSearchParams({mode:'home',surface:'web'}));if(!response.ok)return;const data=await response.json();if(!data.items?.length)return;setup(data);filters();if(state.mode==='home'&&!state.q&&!state.genre)draw(data)}catch{}}
 (async()=>{
  try{const response=await fetch('/catalog-seed.json');if(response.ok)setup(await response.json())}catch{}
  const p=new URLSearchParams(location.search),startSheet=p.get('panel')==='sheet',shared=valid(p.get('song')),songId=location.hash.match(/^#bai\/([A-Za-z0-9_-]+)$/)?.[1];
