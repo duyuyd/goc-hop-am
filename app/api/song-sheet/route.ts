@@ -2,6 +2,7 @@ import {env} from 'cloudflare:workers';
 import {browseDirectory} from '../../../lib/music-discovery.mjs';
 import {sourceSheet,sheetPdf,sheetImage,pdfChunk} from '../../../lib/source-sheets.mjs';
 import {publicLimit} from '../../../lib/security';
+import {parseCatalogSongRef} from '../../../lib/public-song-ref.mjs';
 export const dynamic='force-dynamic';
 export async function GET(request:Request){
  const limited=publicLimit(request,'song-sheet',160);if(limited)return limited;
@@ -13,7 +14,9 @@ export async function GET(request:Request){
    const data=await browseDirectory(new URLSearchParams({view:'sheets',page:String(page)}),env.DB);
    return Response.json({...data,error:data.status==='unavailable'?'Chưa tải được danh mục bản phổ.':undefined},{status:data.status==='unavailable'?503:200,headers:{'Cache-Control':data.stale?'no-store':'public, max-age=120'}});
   }
-  const url=query.get('url')||'';if(!/^https:\/\/hopamviet\.vn\/chord\/song\/[a-z0-9-]+\/[A-Za-z0-9]+\.html$/.test(url))return Response.json({error:'Bài hát không hợp lệ.'},{status:400});
+  const reference=query.get('url')||'',catalogSong=parseCatalogSongRef(reference);
+  const url=catalogSong?.url||reference;
+  if(!/^https:\/\/hopamviet\.vn\/chord\/song\/[a-z0-9-]+\/[A-Za-z0-9]+\.html$/.test(url))return Response.json({error:'Bài hát không hợp lệ.'},{status:400});
   if(query.has('image')) {
    const index = Number(query.get('image'));
    if (!Number.isInteger(index) || index < 0 || index >= 64) return Response.json({error:'Trang ảnh không hợp lệ.'},{status:400});
@@ -34,6 +37,9 @@ export async function GET(request:Request){
    if(query.get('download')==='1')return new Response(bytes,{headers:{'Content-Type':'application/pdf','Content-Disposition':'inline; filename="Goc_Hop_Am_Ban_Pho.pdf"','Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff'}});
    return Response.json(pdfChunk(bytes,Number(query.get('part')||0)),{headers:{'Cache-Control':'public, max-age=300'}});
   }
-  const data=await sourceSheet(url);return Response.json({...data,images:undefined,files:data.files.map((file:string,index:number)=>({index,name:decodeURIComponent(file.split('/').at(-1)||'Bản phổ')}))},{headers:{'Cache-Control':data.available||data.imagePages?'public, max-age=300':'no-store'}});
+  const data=await sourceSheet(url),{sourceUrl,credit,...safeData}=data;
+  const publicCredit=typeof credit==='string'&&/hợp\\s*âm\\s*việt|hopamviet\\.vn/i.test(credit)
+    ?'Thông tin tác giả và người chép được giữ trong bản phổ.':credit;
+  return Response.json({...safeData,credit:publicCredit,images:undefined,files:data.files.map((file:string,index:number)=>({index,name:decodeURIComponent(file.split('/').at(-1)||'Bản phổ')}))},{headers:{'Cache-Control':data.available||data.imagePages?'public, max-age=300':'no-store'}});
  }catch{return Response.json({available:false,code:'unavailable',files:[],error:'Chưa đọc được bản phổ từ nguồn lúc này. Thử lại sau; ứng dụng không tạo nốt thay thế.',reason:'Chưa đọc được bản phổ từ nguồn lúc này. Thử lại sau; ứng dụng không tạo nốt thay thế.'},{headers:{'Cache-Control':'no-store'}})}
 }
