@@ -6,7 +6,7 @@ import {createFollow} from './mobile/follow.js?v=140';
 import {createMusicTools} from './mobile/music-tools.js?v=145';
 import {createSongSheet} from './mobile/song-sheet.js?v=147';
 import {createStudio} from './mobile/studio.js?v=121';
-import {communitySongId,communitySongRef,songUrl as valid,songReferenceId,songReaderPath,validSong,parseOfflineSongs,offlineSongStorageKey,updateWebOfflineSong,findOfflineSongs} from './mobile/logic.js?v=142';
+import {catalogSongRef,communitySongId,communitySongRef,songUrl as valid,songReferenceId,songReaderPath,validSong,parseOfflineSongs,offlineSongStorageKey,updateWebOfflineSong,findOfflineSongs} from './mobile/logic.js?v=143';
 (() => {
 'use strict';
 const $=id=>document.getElementById(id),esc=s=>escapeText(decodeEntities(s??''));
@@ -26,10 +26,10 @@ const musicTools=createMusicTools({toast:followStatus,getSong:()=>readerSong,get
 const songSheet=createSongSheet({host:$('reader-body'),rawPdf:true,getSong:()=>current?{...current,...readerSong,sourceUrl:current.url}:null,getShift:()=>shift,toast:followStatus,onPlay(){rootFollow.stop();media.pause();stopScroll();musicTools.stop()},onShow(show){$('reader-lyrics').hidden=false;$('reader-sheet').setAttribute('aria-pressed',String(show));if($('reader').open)pathState();rootFollow.refresh()}});
 $('music-open').onclick=()=>musicTools.open();$('reader-make-sheet').onclick=()=>musicTools.open();$('reader-sheet').onclick=()=>songSheet.open();
 const studio=createStudio({native:false,call:async()=>true,toast:followStatus,beforeRecord(){}});
-$('reader-share').onclick=async()=>{if(!current?.url)return;const url=new URL('/',location.origin);url.searchParams.set('song',current.url);if(songSheet.isOpen)url.searchParams.set('panel','sheet');try{if(navigator.share)await navigator.share({title:readerSong?.title||current.title,text:'Cùng chơi bài này trên Góc Hợp Âm',url:url.href});else{await navigator.clipboard.writeText(url.href);followStatus('Đã sao chép liên kết bài hát.')}}catch(error){if(error.name!=='AbortError')followStatus('Chưa chia sẻ được. Hãy thử lại.')}};
+$('reader-share').onclick=async()=>{if(!current?.url)return;const url=new URL('/',location.origin);url.searchParams.set('song',catalogSongRef(current.url)||current.url);if(songSheet.isOpen)url.searchParams.set('panel','sheet');try{if(navigator.share)await navigator.share({title:readerSong?.title||current.title,text:'Cùng chơi bài này trên Góc Hợp Âm',url:url.href});else{await navigator.clipboard.writeText(url.href);followStatus('Đã sao chép liên kết bài hát.')}}catch(error){if(error.name!=='AbortError')followStatus('Chưa chia sẻ được. Hãy thử lại.')}};
 $('share-site').onclick=async()=>{const url=document.querySelector('link[rel=canonical]')?.href||location.origin+'/';try{if(navigator.share)await navigator.share({title:'Góc Hợp Âm',text:'Tra hợp âm, đổi tông và tập hát cùng YouTube · NPT Duy',url});else{await navigator.clipboard.writeText(url);$('share-site').textContent='Đã sao chép liên kết ✓'}}catch{}};
-try{const raw=JSON.parse(localStorage.getItem('anh-live-favorites')||'[]');favorites=Array.isArray(raw)?raw.filter(s=>s&&valid(s.url)&&typeof s.title==='string'):[];for(const s of favorites)registry.set(s.id,s);document.body.classList.toggle('light',localStorage.getItem('goc-theme')==='light')}catch{}
-function pathState(){const p=new URLSearchParams();if(state.q)p.set('q',state.q);if(state.type!=='title')p.set('type',state.type);if(state.genre)p.set('genre',state.genre);if(state.mode!=='home')p.set('mode',state.mode);if(state.page)p.set('page',state.page);if(current?.url){p.set('song',current.url);if(songSheet.isOpen)p.set('panel','sheet')}history.replaceState(null,'',location.pathname+(p.size?'?'+p:'')+(current?'#bai/'+current.id:''))}
+try{const raw=JSON.parse(localStorage.getItem('anh-live-favorites')||'[]');favorites=Array.isArray(raw)?raw.filter(s=>s&&valid(s.url)&&typeof s.title==='string').map(s=>{const ref=catalogSongRef(s.url);if(!ref)return s;const {source,sourceUrl,...safe}=s;return {...safe,url:ref}}):[];for(const s of favorites)registry.set(s.id,s);document.body.classList.toggle('light',localStorage.getItem('goc-theme')==='light')}catch{}
+function pathState(){const p=new URLSearchParams();if(state.q)p.set('q',state.q);if(state.type!=='title')p.set('type',state.type);if(state.genre)p.set('genre',state.genre);if(state.mode!=='home')p.set('mode',state.mode);if(state.page)p.set('page',state.page);if(current?.url){p.set('song',catalogSongRef(current.url)||current.url);if(songSheet.isOpen)p.set('panel','sheet')}history.replaceState(null,'',location.pathname+(p.size?'?'+p:'')+(current?'#bai/'+current.id:''))}
 function row(s){const saved=favorites.some(x=>x.id===s.id);return `<article class="row"><span class="song-icon" aria-hidden="true">♫</span><button class="open" data-open="${esc(s.id)}"><strong>${esc(s.title)}</strong><span class="meta">${esc([s.author,s.singer].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' · ')||'Hợp âm & lời bài hát')}</span><span class="open-label">${s.local?'Kho riêng · ':''}Mở lời & hợp âm ›</span></button><button class="row-sheet song-sheet-launch" data-song-sheet="${esc(s.id)}" aria-label="Xem bản phổ ${esc(s.title)}">▤ Sheet</button><button class="row-yt" data-listen="${esc(s.id)}" aria-label="Nghe ${esc(s.title)} cùng hợp âm">▶</button>${s.local?'':`<button class="save ${saved?'on':''}" data-save="${esc(s.id)}" aria-label="${saved?'Bỏ lưu':'Lưu'} ${esc(s.title)}" aria-pressed="${saved}">${saved?'★':'☆'}</button>`}</article>`}
 function title(){if(state.mode==='offline')return 'Bài đã tải';if(state.mode==='sheets')return 'Kho bản phổ';const g=genres.find(g=>String(g.id)===state.genre);return state.mode==='favorites'?'Bài hát yêu thích':state.q?'Kết quả cho “'+state.q+'”':g?g.name:state.mode==='latest'?'Bài mới cập nhật':state.mode==='hot'?'Bài hát thịnh hành':'Khám phá bài hát'}
 function filters(){
@@ -65,7 +65,7 @@ async function load({scroll=false,force=false}={}){
  if(scroll)$('catalog').scrollIntoView({behavior:'smooth'});
  if(state.mode==='offline'||(navigator.onLine===false&&['search','home'].includes(state.mode))){pending(false);draw(downloadedResults());return}
  if(state.mode==='favorites'||(state.mode==='home'&&home)){pending(false);draw(state.mode==='favorites'?{items:favorites,total:favorites.length}:home);return}
- const p=new URLSearchParams({q:state.q,type:state.type,genre:state.genre,mode:state.mode,page:String(state.page)}),key=p.toString();
+ const p=new URLSearchParams({q:state.q,type:state.type,genre:state.genre,mode:state.mode,page:String(state.page),surface:'web'}),key=p.toString();
  if(!force&&clientCache.has(key)){pending(false);draw(clientCache.get(key));return}
  controller=new AbortController();const signal=controller.signal;pending(true);$('results').innerHTML='';$('pagination').hidden=true;$('count').textContent='';
  try{
@@ -85,7 +85,7 @@ async function load({scroll=false,force=false}={}){
 function save(id){const s=registry.get(id);if(!s||s.local)return;favorites=favorites.some(x=>x.id===id)?favorites.filter(x=>x.id!==id):[s,...favorites];try{localStorage.setItem('anh-live-favorites',JSON.stringify(favorites))}catch{}
  if(state.mode==='favorites')draw({items:favorites,total:favorites.length});else $('results').innerHTML=items.map(row).join('');window.dispatchEvent(new CustomEvent('bookmarks:update',{detail:favorites}));if(current)readerSaved()}
 function readerSaved(){
- if(current?.url)$('reader-discuss').href='/cong-dong?'+new URLSearchParams({song:current.url,title:readerSong?.title||current.title||''});
+ if(current?.url)$('reader-discuss').href='/cong-dong?'+new URLSearchParams({song:catalogSongRef(current.url)||current.url,title:readerSong?.title||current.title||''});
 
  const saved=favorites.some(s=>s.id===current?.id);$('reader-save').hidden=!!current?.local;$('reader-save').textContent=saved?'★ Đã lưu':'☆ Lưu bài';$('reader-save').setAttribute('aria-pressed',saved);
  const download=$('reader-download'),available=validSong(readerSong),downloaded=available&&!!getDownloads()[valid(readerSong.sourceUrl)];
@@ -213,7 +213,7 @@ async function refreshTrending() {
 }
 async function refreshHome(){try{const response=await fetch('/api/catalog?'+new URLSearchParams({mode:'home',surface:'web'}));if(!response.ok)return;const data=await response.json();if(!data.items?.length)return;setup(data);filters();if(state.mode==='home'&&!state.q&&!state.genre)draw(data)}catch{}}
 (async()=>{
- try{const response=await fetch('/catalog-seed.json');if(response.ok)setup(await response.json())}catch{}
+ try{const response=await fetch('/catalog-seed.json?v=2');if(response.ok)setup(await response.json())}catch{}
  const p=new URLSearchParams(location.search),startSheet=p.get('panel')==='sheet',shared=valid(p.get('song')),songId=location.hash.match(/^#bai\/([A-Za-z0-9_-]+)$/)?.[1];
  state={q:(p.get('q')||'').slice(0,120),type:['title','singer','composer'].includes(p.get('type'))?p.get('type'):'title',genre:genres.some(g=>String(g.id)===p.get('genre'))?p.get('genre'):'',mode:['home','search','browse','hot','latest','favorites','offline','sheets'].includes(p.get('mode'))?p.get('mode'):'home',page:Math.max(0,Math.min(2000,parseInt(p.get('page')||'0',10)||0))};
  if(state.mode!=='offline'){if(state.q)state.mode='search';else if(state.genre)state.mode='browse'}
