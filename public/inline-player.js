@@ -1,4 +1,4 @@
-import {songVideos,youtubeEmbed,youtubeId} from './youtube.js';
+import {songVideos,youtubeEmbed,youtubeId,youtubeWatchUrl} from './youtube.js';
 
 let apiPromise;
 function playerApi() {
@@ -17,13 +17,19 @@ function playerApi() {
 
 export function inlinePlayer({onVideo=()=>{},onTick=()=>{}}={}) {
  const $=id=>document.getElementById(id),pane=$('reader-media'),toggle=$('youtube'),mount=$('video-mount'),status=$('video-status'),choices=$('video-choices');
+ const external=document.createElement('a');
+ external.className='youtube-open-app';
+ external.textContent='↗ Mở video trong YouTube';
+ external.target='_blank';external.rel='noopener noreferrer';
+ external.hidden=true;
+ mount.insertAdjacentElement('afterend',external);
  let song={},videos=[],activeId=null,player=null,ticket=0,clock;
- function stop(){++ticket;clearInterval(clock);onVideo(null);try{player?.destroy()}catch{}player=null;activeId=null;mount.replaceChildren();$('video-play').disabled=true;$('video-play').textContent='▶ Phát'}
+ function stop(){++ticket;clearInterval(clock);onVideo(null);try{player?.destroy()}catch{}player=null;activeId=null;mount.replaceChildren();external.hidden=true;external.removeAttribute('href');$('video-play').disabled=true;$('video-play').textContent='▶ Phát'}
  function close(){stop();pane.hidden=true;$('reader').classList.remove('has-video');toggle.setAttribute('aria-expanded','false');toggle.textContent='▶ Nghe cùng hợp âm'}
  function renderChoices(){choices.replaceChildren();videos.forEach(video=>{const option=document.createElement('option');option.value=video.id;option.textContent=video.label;choices.append(option)});choices.hidden=videos.length<2;if(activeId)choices.value=activeId}
  async function play(id) {
   const src=youtubeEmbed(id,location.origin);if(!src)return;
-  stop();const generation=ticket;activeId=id;onVideo(id);
+  stop();const generation=ticket;activeId=id;onVideo(id);external.href=youtubeWatchUrl(id);external.hidden=!external.href;
   const frame=document.createElement('iframe');frame.id='song-video';frame.title='Video nghe cùng: '+(song.title||'bài hát');frame.src=src;
   frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';frame.allowFullscreen=true;frame.referrerPolicy='strict-origin-when-cross-origin';
   mount.append(frame);choices.value=id;status.textContent='Bấm nút phát trong video để nghe cùng lời và hợp âm.';
