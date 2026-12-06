@@ -69,7 +69,7 @@ async function load({scroll=false,force=false}={}){
  if(!force&&clientCache.has(key)){pending(false);draw(clientCache.get(key));return}
  controller=new AbortController();const signal=controller.signal;pending(true);$('results').innerHTML='';$('pagination').hidden=true;$('count').textContent='';
  try{
-  const response=await fetch(state.mode==='sheets'?'/api/song-sheet?list=1&page='+state.page:'/api/catalog?'+p+'&surface=web',{signal});
+  const response=await fetch(state.mode==='sheets'?'/api/song-sheet?list=1&page='+state.page+'&surface=web':'/api/catalog?'+p,{signal});
   const data=await response.json();if(!response.ok)throw new Error(data.error);if(ticket!==request)return;
   if(data.items?.length&&!data.fallback&&!data.stale&&!data.items.some(song=>song.local)){clientCache.set(key,data);if(clientCache.size>30)clientCache.delete(clientCache.keys().next().value)}
   pending(false);
