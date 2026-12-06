@@ -30,4 +30,12 @@ test('authenticated requests support retries, private moderation and owner-only 
   await changePost(owner,form);
   assert.equal((await threadPosts('','author',0)).posts.length,0);
   await assert.rejects(songThread('goc-song:missing'),error=>error.status===404);
+
+  const oldSongUrl='https://hopamviet.vn/chord/song/nang-tho/W8IU6E0B.html';
+  const internalSongRef='goc-bai:nang-tho:W8IU6E0B';
+  sql.prepare('INSERT INTO community_posts(id,account_id,song_ref,title,content,created_at) VALUES(?,?,?,?,?,?)')
+    .run(crypto.randomUUID(),'author',oldSongUrl,'Nàng thơ','Bình luận đã có',2);
+  assert.equal(await songThread(internalSongRef),oldSongUrl);
+  const existingThread=await threadPosts(await songThread(internalSongRef),'author',0);
+  assert.equal(existingThread.posts[0].content,'Bình luận đã có');
 });
