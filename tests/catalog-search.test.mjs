@@ -84,14 +84,14 @@ test('web catalog hides upstream source and URL while legacy clients retain raw 
   const { sql } = testRuntime();
   const { GET } = await import('../app/api/catalog/route.ts');
   const oldFetch = globalThis.fetch;
-  const html = '<a href="https://hopamviet.vn/chord/song/nang-tho/W8IU6E0B.html" class="song-card group"><div class="font-bold text-[15px]">Nàng thơ</div><div><span class="truncate">Hoàng Dũng</span></div></a>';
+  const html = '<a href="https://hopamviet.vn/chord/song/source-mask-fixture/SMASK001.html" class="song-card group"><div class="font-bold text-[15px]">Source Mask Fixture</div><div><span class="truncate">Fixture composer</span></div></a>';
   globalThis.fetch = async () => new Response(html);
   try {
-    const params = new URLSearchParams({q:'Nàng thơ',type:'title',page:'0'});
+    const params = new URLSearchParams({q:'Source Mask Fixture',type:'title',page:'0'});
     const legacy = await GET(new Request('https://test.example/api/catalog?'+params));
     assert.equal(legacy.status,200);
     const legacyData = await legacy.json();
-    assert.equal(legacyData.items[0].url,'https://hopamviet.vn/chord/song/nang-tho/W8IU6E0B.html');
+    assert.equal(legacyData.items[0].url,'https://hopamviet.vn/chord/song/source-mask-fixture/SMASK001.html');
     assert.equal(legacyData.items[0].source,'Hợp Âm Việt');
 
     params.set('surface','web');
@@ -107,17 +107,17 @@ test('web catalog hides upstream source and URL while legacy clients retain raw 
     assert.equal(JSON.stringify(webData).includes('Hợp Âm Việt'),false);
     assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM music_cache WHERE key LIKE 'catalog:%'").get().n,1);
     const stored=sql.prepare("SELECT payload FROM music_cache WHERE key LIKE 'catalog:%'").get();
-    assert.equal(JSON.parse(stored.payload).items[0].url,'https://hopamviet.vn/chord/song/nang-tho/W8IU6E0B.html');
+    assert.equal(JSON.parse(stored.payload).items[0].url,'https://hopamviet.vn/chord/song/source-mask-fixture/SMASK001.html');
     assert.equal(JSON.parse(stored.payload).items[0].source,'Hợp Âm Việt');
 
     const reader=(await import('../app/api/reader/route.ts')).GET;
     const songHtml='<h1>Nàng thơ</h1><a href="/chord/composer/1/hoang-dung">Hoàng Dũng</a><span id="currentRhythmLabel">Ballad</span><button id="song-tone">[C]</button><div id="lyric-version-0">[C]Một câu trong bài hát<br>[G]Một câu tiếp theo</div>';
     globalThis.fetch=async()=>new Response(songHtml);
-    const ref='goc-bai:nang-tho:W8IU6E0B';
+    const ref='goc-bai:source-mask-fixture:SMASK001';
     const opened=await reader(new Request('https://test.example/api/reader?catalog='+encodeURIComponent(ref)));
     assert.equal(opened.status,200);
     const openedData=await opened.json();
-    assert.equal(openedData.song.title,'Nàng thơ');
+    assert.equal(openedData.song.title,'Source Mask Fixture');
     assert.equal(openedData.song.sourceUrl,ref);
     assert.equal(Object.hasOwn(openedData.song,'source'),false);
     assert.equal(JSON.stringify(openedData).includes('hopamviet.vn'),false);
