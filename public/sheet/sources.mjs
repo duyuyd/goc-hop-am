@@ -52,7 +52,7 @@ const sourceMarks = {
   W8IUWOEC: {label: 'KobeThuy', detail: 'Tên KobeThuy in dưới khuông nhạc piano.'},
   W8IUIOCU: {label: 'The Fingers Việt Nam', detail: 'Ảnh ghi tên nhóm và người chuyển soạn Sin.'},
   W8IUUDUF: {label: 'ICM · incuommos', detail: 'Logo ICM và dòng incuommos ở đầu ảnh bản phổ.'},
-  W8IU8FWE: {label: 'VN MUSIC · Võ Hoài Nam', detail: 'Ảnh Hợp Âm Việt và PDF piano dễ ở Trường Ca cùng ghi người soạn và dấu VN MUSIC.'},
+  W8IU8FWE: {label: 'VN MUSIC · Võ Hoài Nam', detail: 'Ảnh bản phổ và PDF piano dễ ở Trường Ca cùng ghi người soạn và dấu VN MUSIC.'},
 };
 
 const youngSheetPages = [
