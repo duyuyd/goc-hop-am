@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {songUrl,communitySongRef,songReferenceId,songReaderPath,validSong,offlineLibrary,parseOfflineSongs,updateWebOfflineSong,findOfflineSongs,catalogItems,transpose,bpmValue,libraryBytes,videoId,videoList,videoEmbed} from '../public/mobile/logic.js';
+import {songUrl,communitySongRef,catalogSongRef,catalogSongParts,songReferenceId,songReaderPath,validSong,offlineLibrary,parseOfflineSongs,updateWebOfflineSong,findOfflineSongs,catalogItems,transpose,bpmValue,libraryBytes,videoId,videoList,videoEmbed} from '../public/mobile/logic.js';
 const url='https://hopamviet.vn/chord/song/nang-tho/W8IU6E0B.html';
 const song={title:'Nàng thơ',author:'Hoàng Dũng',content:'[C]Bài tập [G/B]',key:'C',sourceUrl:url};
 test('offline imports reject foreign hosts, credentials, private URLs and malformed songs',()=>{
@@ -85,4 +85,17 @@ test('real lyric cues track time and reject invented or invalid positions',async
  assert.equal(matchLyric(lines,'từng câu hát còn trong tim',0)?.index,1);
  assert.equal(matchLyric(lines,'chưa',0),null);
  assert.equal(matchLyric(lines,'nội dung hoàn toàn không khớp',0),null);
+});
+
+test('opaque public song references remain same-site and decode only in the API path',()=>{
+ const ref='goc-bai:nang-tho:W8IU6E0B';
+ assert.equal(catalogSongRef(url),ref);
+ assert.deepEqual(catalogSongParts(ref),{slug:'nang-tho',id:'W8IU6E0B'});
+ assert.equal(songUrl(ref),ref);
+ assert.equal(songReferenceId(ref),'W8IU6E0B');
+ assert.equal(songReaderPath(ref),'/api/reader?catalog='+encodeURIComponent(ref));
+ assert.equal(catalogSongRef('https://hopamviet.vn.evil.test/chord/song/nang-tho/W8IU6E0B.html'),null);
+ assert.equal(catalogSongRef('https://hopamviet.vn/chord/song/nang-tho/W8IU6E0B.html?token=x'),null);
+ assert.equal(catalogSongParts('goc-bai:../admin:W8IU6E0B'),null);
+ assert.equal(songReaderPath('goc-bai:../../admin:W8IU6E0B'),null);
 });
