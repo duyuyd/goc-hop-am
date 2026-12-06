@@ -41,7 +41,7 @@ export default {
       for (const cookie of cookies) {
         responseHeaders.append(
           "set-cookie",
-          cookie.replace(/;\\s*domain=[^;]+/i, ""),
+          cookie.replace(/; *domain=[^;]+/i, ""),
         );
       }
     } else {
@@ -49,7 +49,7 @@ export default {
       if (cookie) {
         responseHeaders.set(
           "set-cookie",
-          cookie.replace(/;\\s*domain=[^;]+/i, ""),
+          cookie.replace(/; *domain=[^;]+/i, ""),
         );
       }
     }
