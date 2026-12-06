@@ -1,5 +1,6 @@
 import {db, AppError, requireAccount, rate} from './accounts';
 import {communitySongId, songUrl} from '../public/mobile/logic.js';
+import {parseCatalogSongRef} from './public-song-ref.mjs';
 
 export interface CommunityPost {
   id:string;
@@ -14,8 +15,9 @@ export const pageSize = 20;
 
 export async function songThread(input:string) {
   if (!input) return '';
-  const ref = songUrl(input);
-  if (!ref || ref !== input) throw new AppError(400,'Liên kết bài hát không hợp lệ.');
+  const catalog = parseCatalogSongRef(input);
+  const ref = catalog?.url || songUrl(input);
+  if (!ref || (!catalog && ref !== input)) throw new AppError(400,'Liên kết bài hát không hợp lệ.');
   const id = communitySongId(ref);
   if (id && !await db().prepare('SELECT 1 FROM community_songs WHERE id=? AND published=1').bind(id).first()) {
     throw new AppError(404,'Chưa tìm thấy bài hát công khai này.');
