@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker from "../public/_worker.js";
+import {onRequest} from "../functions/_middleware.js";
 
 test("Pages gateway forwards requests only to the configured Sites backend", async () => {
   const originalFetch = globalThis.fetch;
@@ -28,7 +28,7 @@ test("Pages gateway forwards requests only to the configured Sites backend", asy
       },
       body,
     });
-    const response = await worker.fetch(request);
+    const response = await onRequest({request});
 
     assert.equal(seenRequest.url, "https://goc-hop-am.onwardcrust.chatgpt.site/api/check?q=1");
     assert.equal(seenRequest.method, "POST");
