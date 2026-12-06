@@ -1,4 +1,4 @@
-import {songVideos,youtubeEmbed,youtubeId} from './youtube.js';
+import {songVideos,youtubeEmbed,youtubeId,youtubeWatchUrl} from './youtube.js';
 
 let apiPromise;
 function playerApi() {
@@ -17,13 +17,19 @@ function playerApi() {
 
 export function inlinePlayer({onVideo=()=>{},onTick=()=>{}}={}) {
  const $=id=>document.getElementById(id),pane=$('reader-media'),toggle=$('youtube'),mount=$('video-mount'),status=$('video-status'),choices=$('video-choices');
+ const external=document.createElement('a');
+ external.className='youtube-open-app';
+ external.textContent='↗ Mở video trong YouTube';
+ external.target='_blank';external.rel='noopener noreferrer';
+ external.hidden=true;
+ mount.insertAdjacentElement('afterend',external);
  let song={},videos=[],activeId=null,player=null,ticket=0,clock;
- function stop(){++ticket;clearInterval(clock);onVideo(null);try{player?.destroy()}catch{}player=null;activeId=null;mount.replaceChildren();$('video-play').disabled=true;$('video-play').textContent='▶ Phát'}
+ function stop(){++ticket;clearInterval(clock);onVideo(null);try{player?.destroy()}catch{}player=null;activeId=null;mount.replaceChildren();external.hidden=true;external.removeAttribute('href');$('video-play').disabled=true;$('video-play').textContent='▶ Phát'}
  function close(){stop();pane.hidden=true;$('reader').classList.remove('has-video');toggle.setAttribute('aria-expanded','false');toggle.textContent='▶ Nghe cùng hợp âm'}
  function renderChoices(){choices.replaceChildren();videos.forEach(video=>{const option=document.createElement('option');option.value=video.id;option.textContent=video.label;choices.append(option)});choices.hidden=videos.length<2;if(activeId)choices.value=activeId}
  async function play(id) {
   const src=youtubeEmbed(id,location.origin);if(!src)return;
-  stop();const generation=ticket;activeId=id;onVideo(id);
+  stop();const generation=ticket;activeId=id;onVideo(id);external.href=youtubeWatchUrl(id);external.hidden=!external.href;
   const frame=document.createElement('iframe');frame.id='song-video';frame.title='Video nghe cùng: '+(song.title||'bài hát');frame.src=src;
   frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';frame.allowFullscreen=true;frame.referrerPolicy='strict-origin-when-cross-origin';
   mount.append(frame);choices.value=id;status.textContent='Bấm nút phát trong video để nghe cùng lời và hợp âm.';
@@ -32,7 +38,7 @@ export function inlinePlayer({onVideo=()=>{},onTick=()=>{}}={}) {
    player=new YT.Player(frame,{events:{
     onReady:()=>{if(generation===ticket){status.textContent='';$('video-play').disabled=false;clearInterval(clock);clock=setInterval(()=>{try{onTick({id:activeId,time:player.getCurrentTime(),state:player.getPlayerState()})}catch{}},250)}},
     onStateChange:event=>{if(generation!==ticket)return;$('video-play').textContent=[1,3].includes(event.data)?'Ⅱ Tạm dừng':'▶ Phát';if(event.data===3)status.textContent='Đang tải video…';else if([1,2,0].includes(event.data))status.textContent=''},
-    onError:event=>{if(generation!==ticket)return;status.textContent=[101,150].includes(event.data)?'Bản này không cho phép phát nhúng. Chọn một bản thu khác trong “Đổi video”.':event.data===153?'Trình phát chưa xác nhận được kết nối. Hãy tải lại bài hoặc chọn một bản thu khác.':'Chưa phát được video này. Bạn có thể chọn bản thu khác hoặc dán liên kết YouTube.';$('video-options').open=true},
+    onError:event=>{if(generation!==ticket)return;status.textContent=[101,150].includes(event.data)?'Video không cho phép phát nhúng. Bấm “Mở video trong YouTube” hoặc chọn bản thu khác.':event.data===153?'YouTube chưa xác nhận được kết nối. Bấm “Mở video trong YouTube” để phát trực tiếp.':'Chưa phát được video trong khung. Bấm “Mở video trong YouTube” hoặc chọn bản thu khác.';$('video-options').open=true},
    }});
   }catch{if(generation===ticket)status.textContent='Bạn vẫn có thể bấm phát trong khung. Nếu video chưa tải được, hãy chọn bản thu khác.'}
  }
