@@ -78,3 +78,38 @@ test('catalogue GET falls back to stored D1 items, without inventing hits or rep
     globalThis.fetch = oldFetch;
   }
 });
+
+
+test('web catalog hides upstream source and URL while legacy clients retain raw attribution', async () => {
+  const { sql } = testRuntime();
+  const { GET } = await import('../app/api/catalog/route.ts');
+  const oldFetch = globalThis.fetch;
+  const html = '<a href="https://hopamviet.vn/chord/song/nang-tho/W8IU6E0B.html" class="song-card group"><div class="font-bold text-[15px]">Nàng thơ</div><div><span class="truncate">Hoàng Dũng</span></div></a>';
+  globalThis.fetch = async () => new Response(html);
+  try {
+    const params = new URLSearchParams({q:'Nàng thơ',type:'title',page:'0'});
+    const legacy = await GET(new Request('https://test.example/api/catalog?'+params));
+    assert.equal(legacy.status,200);
+    const legacyData = await legacy.json();
+    assert.equal(legacyData.items[0].url,'https://hopamviet.vn/chord/song/nang-tho/W8IU6E0B.html');
+    assert.equal(legacyData.items[0].source,'Hợp Âm Việt');
+
+    params.set('surface','web');
+    const web = await GET(new Request('https://test.example/api/catalog?'+params));
+    assert.equal(web.status,200);
+    const webData = await web.json();
+    assert.equal(webData.items[0].url,'goc-bai:nang-tho:W8IU6E0B');
+    assert.equal(Object.hasOwn(webData.items[0],'source'),false);
+    assert.equal(Object.hasOwn(webData.items[0],'sourceUrl'),false);
+    assert.equal(Object.hasOwn(webData,'source'),false);
+    assert.equal(Object.hasOwn(webData,'sourceUrl'),false);
+    assert.equal(JSON.stringify(webData).includes('hopamviet.vn'),false);
+    assert.equal(JSON.stringify(webData).includes('Hợp Âm Việt'),false);
+    assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM music_cache WHERE key LIKE 'catalog:%'").get().n,1);
+    const stored=sql.prepare("SELECT payload FROM music_cache WHERE key LIKE 'catalog:%'").get();
+    assert.equal(JSON.parse(stored.payload).items[0].url,'https://hopamviet.vn/chord/song/nang-tho/W8IU6E0B.html');
+    assert.equal(JSON.parse(stored.payload).items[0].source,'Hợp Âm Việt');
+  } finally {
+    globalThis.fetch=oldFetch;
+  }
+});
