@@ -106,6 +106,7 @@ async function refresh() {
       byId('status').textContent=result.total.toLocaleString('vi-VN')+' bản phổ thực trong kho Góc Hợp Âm · Trang '+(result.page+1)+' / '+Math.max(1,result.pages)+'.';
       byId('retry').hidden=true;
     } else {
+    params.set('surface','web');
     const response = await fetch('/api/discovery?' + params, {signal:controller.signal});
     if (!response.ok) throw new Error('unavailable');
     const data = await response.json();
