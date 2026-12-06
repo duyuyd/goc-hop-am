@@ -61,6 +61,7 @@ button:hover{background:#4c3158}.empty{border:1px dashed #7d6385;padding:18px;bo
 <script type="module">
 import {trustedPdf} from "./registry.mjs";
 import {GENRES,SHEET_SOURCES,groupSheetRecords,searchRecords,safeSourceUrl} from "./sources.mjs?v=32";
+import {catalogSongRef} from "/mobile/logic.js?v=143";
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
 $("q").value=(params.get("q")||"").slice(0,140);
@@ -101,7 +102,8 @@ function render(){
        if(s.sourceId==='hav'){
          // Keep the verified source reference in data, but do not link away from Góc Hợp Âm.
          const read=element("a","","Đọc bản phổ tại Góc Hợp Âm");
-         read.href="/?"+new URLSearchParams({song:s.url.replace('/sheet/song/','/chord/song/'),panel:'sheet'});
+         const reference=catalogSongRef(s.url.replace('/sheet/song/','/chord/song/'));
+         if(reference)read.href="/?"+new URLSearchParams({song:reference,panel:'sheet'});else continue;
          item.append(read);
        }else{
          item.append(sourceLink(group.records.length>1?"Mở trang bản phổ "+(index+1)+" ↗":"Mở trang bản phổ ↗",s.url));
