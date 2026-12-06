@@ -38,7 +38,7 @@ export async function GET(request:Request){
    return Response.json(pdfChunk(bytes,Number(query.get('part')||0)),{headers:{'Cache-Control':'public, max-age=300'}});
   }
   const data=await sourceSheet(url),{sourceUrl,credit,...safeData}=data;
-  const publicCredit=typeof credit==='string'&&/hợp\\s*âm\\s*việt|hopamviet\\.vn/i.test(credit)
+  const publicCredit=typeof credit==='string'&&/hợp\s*âm\s*việt|hopamviet\.vn/i.test(credit)
     ?'Thông tin tác giả và người chép được giữ trong bản phổ.':credit;
   return Response.json({...safeData,credit:publicCredit,images:undefined,files:data.files.map((file:string,index:number)=>({index,name:decodeURIComponent(file.split('/').at(-1)||'Bản phổ')}))},{headers:{'Cache-Control':data.available||data.imagePages?'public, max-age=300':'no-store'}});
  }catch{return Response.json({available:false,code:'unavailable',files:[],error:'Chưa đọc được bản phổ từ nguồn lúc này. Thử lại sau; ứng dụng không tạo nốt thay thế.',reason:'Chưa đọc được bản phổ từ nguồn lúc này. Thử lại sau; ứng dụng không tạo nốt thay thế.'},{headers:{'Cache-Control':'no-store'}})}
