@@ -45,6 +45,22 @@ test("Pages gateway forwards requests only to the configured Sites backend", asy
   }
 });
 
+test("Pages gateway marks public config as uncacheable", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({release:"2.0.0"}), {
+    status: 200,
+    headers: {"content-type":"application/json; charset=utf-8"},
+  });
+  try {
+    const response = await onRequest({request:new Request("https://gochopam.pages.dev/api/public-config")});
+    assert.equal(response.status,200);
+    assert.match(response.headers.get("cache-control") || "", /no-store/i);
+    assert.match(response.headers.get("cloudflare-cdn-cache-control") || "", /no-store/i);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("Pages gateway uses the fixed Sites origin for root requests too", async () => {
   const originalFetch = globalThis.fetch;
   let seenUrl;
@@ -60,6 +76,9 @@ test("Pages gateway uses the fixed Sites origin for root requests too", async ()
     assert.equal(seenUrl, "https://goc-hop-am.onwardcrust.chatgpt.site/");
     assert.equal(response.status, 200);
     assert.match(await response.text(), /Góc Hợp Âm/);
+    assert.match(response.headers.get("cache-control") || "", /no-store/i);
+    assert.match(response.headers.get("cdn-cache-control") || "", /no-store/i);
+    assert.match(response.headers.get("cloudflare-cdn-cache-control") || "", /no-store/i);
   } finally {
     globalThis.fetch = originalFetch;
   }
