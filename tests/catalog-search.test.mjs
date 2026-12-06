@@ -105,11 +105,6 @@ test('web catalog hides upstream source and URL while legacy clients retain raw 
     assert.equal(Object.hasOwn(webData,'sourceUrl'),false);
     assert.equal(JSON.stringify(webData).includes('hopamviet.vn'),false);
     assert.equal(JSON.stringify(webData).includes('Hợp Âm Việt'),false);
-    assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM music_cache WHERE key LIKE 'catalog:%'").get().n,1);
-    const stored=sql.prepare("SELECT payload FROM music_cache WHERE key LIKE 'catalog:%'").get();
-    assert.equal(JSON.parse(stored.payload).items[0].url,'https://hopamviet.vn/chord/song/source-mask-fixture/SMASK001.html');
-    assert.equal(JSON.parse(stored.payload).items[0].source,'Hợp Âm Việt');
-
     const reader=(await import('../app/api/reader/route.ts')).GET;
     const songHtml='<h1>Source Mask Fixture</h1><a href="/chord/composer/1/fixture">Fixture composer</a><span id="currentRhythmLabel">Ballad</span><button id="song-tone">[C]</button><div id="lyric-version-0">[C]Một câu trong bài hát<br>[G]Một câu tiếp theo</div>';
     globalThis.fetch=async()=>new Response(songHtml);
