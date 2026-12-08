@@ -1,52 +1,38 @@
 # Thư viện Thánh ca Công giáo — Góc Hợp Âm
 
-## Nguồn dữ liệu đầu vào đã xác minh
+## Bộ dữ liệu metadata thực đã nhập
 
-Nguồn đầu tiên cho ingest metadata là danh mục công khai:
-- Tên: Thánh ca Công giáo — Vũ Lê Huân
-- URL: https://cms.vulehuan.com/vi/tai-nguyen/thanh-ca
-- Trang nguồn công bố tổng quan 1.683 thánh ca tại thời điểm kiểm tra.
-- Trang danh sách hiển thị tên bài, tác giả và đường dẫn tới trang chi tiết; trang chi tiết có thể công bố chủ đề, tác giả và liên kết PDF.
+Nguồn: https://cms.vulehuan.com/vi/tai-nguyen/thanh-ca
 
-Bộ nhập chỉ lưu metadata tham chiếu: tiêu đề, tên tác giả được hiển thị cùng tiêu đề, URL trang nguồn, nguồn và thời điểm thu thập. Không tải hoặc sao chép lời bài hát, giai điệu, PDF, bản phối hay bản ghi âm.
+Snapshot `data/thanh-ca/real-hymns.json` được trích xuất từ 94 trang danh mục và 9 trang chi tiết cuối. Snapshot có 1.683 bản ghi metadata, mỗi bản ghi chứa title, author, source ID và canonical URL. Các mục cùng tên nhưng khác tác giả/ID/URL được giữ riêng.
 
-## Điều kiện quyền sử dụng
+**Đây là metadata tham chiếu, không phải 1.683 file lời/hợp âm.** Nguồn ghi quyền tác phẩm thuộc tác giả/chủ sở hữu và không chuyển nhượng. Bộ import không sao chép lời bài hát, hợp âm, PDF, bản phối, video hoặc bản ghi âm. Trường lyrics, chords, pdf_url, youtube_url để trống; rights_status=metadata-reference-only; review_state=metadata-only. Mỗi mục liên kết về trang gốc.
 
-Trang chi tiết nguồn thông báo tác phẩm do tác giả/chủ sở hữu giữ quyền; trang chia sẻ nội dung phục vụ học tập/luyện tập cá nhân và sử dụng phi lợi nhuận trong phụng vụ; có yêu cầu không sử dụng thương mại và không sửa lời/giai điệu/tiêu đề, đồng thời cho phép chủ sở hữu yêu cầu gỡ. Điều này không phải giấy phép mở hay quyền tái phân phối toàn bộ tác phẩm.
+## Fetch và import
 
-Vì vậy mỗi bản ghi nhập được đánh dấu:
-- `rights_status=metadata-reference-only`
-- `review_state=metadata-only`
-- `lyrics` và `chords` rỗng; `pdf_url` và `youtube_url` null.
+- `scripts/fetch-real-hymns.ts`: crawler kiểm tra đủ trang, unique URL và tổng nguồn, dùng khi môi trường chạy truy cập trực tiếp host nguồn.
+- `data/thanh-ca/real-hymns.json`: snapshot metadata thực đã xác minh và versioned cùng mã nguồn. GitHub runner bị nguồn chặn fetch trực tiếp ở lần thử trước nên workflow kiểm tra snapshot thay vì bỏ qua nguồn.
+- `scripts/bulk-import-thanh-ca.ts`: nhập theo lô vào D1 Local, upsert theo slug với `ON CONFLICT(slug) DO UPDATE`, bảo toàn lời/hợp âm/PDF/YouTube đã biên tập trước đó.
+- `drizzle/0006_thanh_ca_library.sql`: D1 schema cho hymns, authors, topics, versions và FTS5.
+- `app/api/hymns/route.ts`: tìm kiếm không dấu và phân trang.
 
-Góc Hợp Âm chỉ tạo bản ghi metadata và liên kết về nguồn gốc. Muốn lưu lời, hợp âm, PDF hoặc audio cần giấy phép hoặc sự cho phép riêng đối với đúng thành phần đó. Không được hiểu việc trang nguồn cho tải PDF miễn phí là giấy phép cho website khác sao chép/host lại.
-
-## Phân loại
-
-Taxonomy có mùa Phụng vụ, vị trí trong Thánh lễ và chủ đề. Nguồn danh sách không cung cấp đầy đủ phân loại cho tất cả bài nên bộ nhập KHÔNG tự gán mùa hoặc vị trí dựa trên tên. Các bài chưa được đối chiếu ở mức chi tiết sẽ để topic trống.
-
-## Mô hình dữ liệu D1
-
-- `hymns`: một tác phẩm/nguồn tham chiếu ổn định, slug duy nhất.
-- `hymn_authors`, `hymn_topics`: danh mục tác giả/chủ đề.
-- `hymn_versions`: các bản chuyển tông/bản soạn khác nhau; chỉ thêm nội dung khi có quyền.
-- `hymns_fts`: SQLite FTS5, cập nhật bằng trigger.
-- `search_vector`: chuỗi đã chuẩn hóa dấu tiếng Việt do trigger SQLite tạo; không phải kiểu PostgreSQL `tsvector`.
-
-## Nhập và kiểm tra
+Chạy local:
 
 ```sh
-npx tsx scripts/fetch-real-hymns.ts --out data/thanh-ca/real-hymns.json
 npx tsx scripts/bulk-import-thanh-ca.ts --input data/thanh-ca/real-hymns.json --db thanh-ca-test --config wrangler.bulk-import.toml
 ```
 
-CI dùng D1 Local (Wrangler) để chạy migration, nhập lô và truy vấn COUNT. Artifact `thanh-ca-real-source-data` chứa JSON metadata thô đã dùng cho lần nhập và file proof. Số lượng được log từ truy vấn D1 thực tế; không hardcode số 1.683.
+GitHub Actions dùng D1 Local cô lập, không chạm database production. Workflow xác thực 1.683 mục, chạy migration, import, truy vấn SQL COUNT độc lập và upload artifact `thanh-ca-real-source-data` gồm JSON snapshot và SQL proof.
 
-## Nguyên tắc an toàn
+## Phân loại Phụng vụ
 
-- Không sửa D1 production hoặc R2 production từ workflow CI.
-- Không xóa bài khi nguồn tạm thời không phản hồi.
-- Không đổi ID/slug/URL của các bài hiện có.
-- Không thay đổi player, YouTube, SheetRenderer, catalog hiện tại hoặc API hiện hữu.
-- Upsert theo slug chỉ cập nhật metadata nguồn; không xóa lời/hợp âm/PDF/YouTube do biên tập viên hợp lệ đã bổ sung.
-- Mỗi bản ghi cần giữ URL nguồn, nguồn tên rõ ràng và trạng thái quyền.
+Taxonomy có mùa Vọng, Giáng Sinh, Thường Niên, Chay, Tuần Thánh, Phục Sinh; vị trí trong Thánh lễ; chủ đề Đức Mẹ, Thánh Giuse, các Thánh, Thánh Thể, cầu nguyện và nhiều chủ đề khác. Danh sách nguồn không cung cấp đủ phân loại cho mọi bài, nên không tự gán mùa/vị trí khi chưa đối chiếu. Các phân loại đó cần được bổ sung từ trang chi tiết hoặc nguồn phụng vụ có căn cứ.
+
+## Bảo toàn
+
+- Không đổi ID/slug/URL của bài hát hiện tại.
+- Không ghi vào D1/R2 production.
+- Không sửa catalog-seed.json, community_songs, songs hay player YouTube.
+- Không dùng URL tạm của PDF/audio.
+- Không xóa bản ghi chỉ vì nguồn tạm lỗi.
+- Số lượng import phải lấy từ SQL COUNT, không lấy từ số nguồn công bố.
