@@ -4,6 +4,11 @@ import { GENRES } from '../../public/discovery-options.js';
 export const dynamic = 'force-dynamic';
 
 const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+function positiveInt(value: string | null, fallback: number, max: number): number {
+  if (value == null) return fallback;
+  if (!/^[1-9]\\d*$/.test(value)) return fallback;
+  return Math.min(Number(value), max);
+}
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
