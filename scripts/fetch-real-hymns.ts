@@ -9,11 +9,11 @@ function option(name: string, fallback: string): string {
 
 const output = resolve(option('out', 'data/thanh-ca/real-hymns.json'));
 const maxPages = Math.max(1, Math.min(200, Number(process.env.THANH_CA_MAX_PAGES || 160)));
-const delayMs = Math.max(0, Math.min(5000, Number(process.env.THANH_CA_DELAY_MS || 250)));
+const concurrency = Math.max(1, Math.min(10, Number(process.env.THANH_CA_CONCURRENCY || 6)));
 
 const catalog = await fetchVulehuanCatalog({
   maxPages,
-  delayMs,
+  concurrency,
   onPage: ({ page, itemCount, cumulativeUnique }) => {
     console.log('SOURCE_PAGE_' + page + ' ITEMS_' + itemCount + ' UNIQUE_' + cumulativeUnique);
   },
