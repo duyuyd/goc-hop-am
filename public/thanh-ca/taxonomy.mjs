@@ -113,7 +113,7 @@ export function validateHymnMetadata(hymn) {
 }
 
 export function filterCatholicHymns(hymns, filters = {}) {
-  const normalize = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('vi').trim();
+  const normalize = (value) => String(value || '').replace(/[Đđ]/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('vi').trim();
   const query = normalize(filters.q);
   return hymns.filter((hymn) => {
     if (filters.season && !(hymn.seasons || []).includes(filters.season)) return false;
