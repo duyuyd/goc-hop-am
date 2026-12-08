@@ -1,80 +1,52 @@
 # Thư viện Thánh ca Công giáo — Góc Hợp Âm
 
-## Mục tiêu
+## Nguồn dữ liệu đầu vào đã xác minh
 
-Đây là kho metadata riêng của Góc Hợp Âm dành cho thánh ca Việt Nam và thánh ca Công giáo. Kho này được thiết kế để không phụ thuộc vào catalog hoặc HTML của Hợp Âm Việt. Việc bổ sung kho không thay thế, ghi đè hoặc đổi định danh các bài hiện hữu.
+Nguồn đầu tiên cho ingest metadata là danh mục công khai:
+- Tên: Thánh ca Công giáo — Vũ Lê Huân
+- URL: https://cms.vulehuan.com/vi/tai-nguyen/thanh-ca
+- Trang nguồn công bố tổng quan 1.683 thánh ca tại thời điểm kiểm tra.
+- Trang danh sách hiển thị tên bài, tác giả và đường dẫn tới trang chi tiết; trang chi tiết có thể công bố chủ đề, tác giả và liên kết PDF.
 
-## Phạm vi phân loại
+Bộ nhập chỉ lưu metadata tham chiếu: tiêu đề, tên tác giả được hiển thị cùng tiêu đề, URL trang nguồn, nguồn và thời điểm thu thập. Không tải hoặc sao chép lời bài hát, giai điệu, PDF, bản phối hay bản ghi âm.
 
-- Năm Phụng vụ: Mùa Vọng, Giáng Sinh, Thường Niên, Chay, Tuần Thánh, Phục Sinh và các lễ trọng.
-- Vị trí trong Thánh lễ: nhập lễ, đáp ca, tung hô Tin Mừng, dâng lễ, hiệp lễ, tạ lễ và kết lễ.
-- Chủ đề: Đức Mẹ, Thánh Giuse, các Thánh, Chúa Giêsu, Chúa Thánh Thần, Thánh Thể, cầu nguyện, tạ ơn, sám hối, ơn gọi, gia đình, thiếu nhi, truyền giáo, an táng và sinh hoạt cộng đoàn.
-- Tín dụng: nhạc sĩ, tác giả lời, dịch giả, người chuyển soạn và nguồn bản văn/bản nhạc.
+## Điều kiện quyền sử dụng
 
-## Cấu trúc dữ liệu
+Trang chi tiết nguồn thông báo tác phẩm do tác giả/chủ sở hữu giữ quyền; trang chia sẻ nội dung phục vụ học tập/luyện tập cá nhân và sử dụng phi lợi nhuận trong phụng vụ; có yêu cầu không sử dụng thương mại và không sửa lời/giai điệu/tiêu đề, đồng thời cho phép chủ sở hữu yêu cầu gỡ. Điều này không phải giấy phép mở hay quyền tái phân phối toàn bộ tác phẩm.
 
-- `taxonomy.mjs`: mã và nhãn phân loại; không chứa tác phẩm có bản quyền.
-- `catalog.json`: catalog độc lập, hiện bắt đầu rỗng.
-- Mỗi bản ghi cần có `id` ổn định, `title`, thông tin người sáng tác, phân loại, trạng thái kiểm duyệt, nguồn và quyền sử dụng.
-- Hợp âm/lời, video và tệp đính kèm là dữ liệu riêng; chỉ lưu khi có quyền hoặc giấy phép phù hợp. Metadata và URL video không đồng nghĩa với quyền sao chép bản ghi âm.
+Vì vậy mỗi bản ghi nhập được đánh dấu:
+- `rights_status=metadata-reference-only`
+- `review_state=metadata-only`
+- `lyrics` và `chords` rỗng; `pdf_url` và `youtube_url` null.
 
-## Mẫu bản ghi
+Góc Hợp Âm chỉ tạo bản ghi metadata và liên kết về nguồn gốc. Muốn lưu lời, hợp âm, PDF hoặc audio cần giấy phép hoặc sự cho phép riêng đối với đúng thành phần đó. Không được hiểu việc trang nguồn cho tải PDF miễn phí là giấy phép cho website khác sao chép/host lại.
 
-```json
-{
-  "id": "tc-vi-du-ma-bai",
-  "title": "Tên thánh ca",
-  "subtitle": "",
-  "composers": ["Tên nhạc sĩ"],
-  "lyricists": ["Tác giả lời"],
-  "translators": [],
-  "seasons": ["mua-vong"],
-  "massPositions": ["nhap-le"],
-  "topics": ["loi-chua", "cau-nguyen"],
-  "tags": [],
-  "language": "vi",
-  "key": null,
-  "tempo": null,
-  "timeSignature": null,
-  "lyrics": null,
-  "chords": null,
-  "youtube": [],
-  "sources": [
-    {"name": "Nguồn đã đối chiếu", "url": "https://example.org/song-reference"}
-  ],
-  "rights": {
-    "lyrics": "permission-required",
-    "music": "permission-required",
-    "arrangement": "permission-required",
-    "recording": "link-only",
-    "evidence": "",
-    "verifiedAt": null
-  },
-  "reviewState": "draft",
-  "reviewNotes": ""
-}
+## Phân loại
+
+Taxonomy có mùa Phụng vụ, vị trí trong Thánh lễ và chủ đề. Nguồn danh sách không cung cấp đầy đủ phân loại cho tất cả bài nên bộ nhập KHÔNG tự gán mùa hoặc vị trí dựa trên tên. Các bài chưa được đối chiếu ở mức chi tiết sẽ để topic trống.
+
+## Mô hình dữ liệu D1
+
+- `hymns`: một tác phẩm/nguồn tham chiếu ổn định, slug duy nhất.
+- `hymn_authors`, `hymn_topics`: danh mục tác giả/chủ đề.
+- `hymn_versions`: các bản chuyển tông/bản soạn khác nhau; chỉ thêm nội dung khi có quyền.
+- `hymns_fts`: SQLite FTS5, cập nhật bằng trigger.
+- `search_vector`: chuỗi đã chuẩn hóa dấu tiếng Việt do trigger SQLite tạo; không phải kiểu PostgreSQL `tsvector`.
+
+## Nhập và kiểm tra
+
+```sh
+npx tsx scripts/fetch-real-hymns.ts --out data/thanh-ca/real-hymns.json
+npx tsx scripts/bulk-import-thanh-ca.ts --input data/thanh-ca/real-hymns.json --db thanh-ca-test --config wrangler.bulk-import.toml
 ```
 
-Ví dụ chỉ minh họa cấu trúc, không phải một tác phẩm thật và không được xuất bản nguyên trạng.
+CI dùng D1 Local (Wrangler) để chạy migration, nhập lô và truy vấn COUNT. Artifact `thanh-ca-real-source-data` chứa JSON metadata thô đã dùng cho lần nhập và file proof. Số lượng được log từ truy vấn D1 thực tế; không hardcode số 1.683.
 
-## Quy trình đưa bài vào thư viện
+## Nguyên tắc an toàn
 
-1. Kiểm tra tên bài, tác giả nhạc, tác giả lời, bản dịch và các phiên bản trùng tên.
-2. Kiểm tra mùa Phụng vụ/vị trí Thánh lễ theo nguồn phụng vụ đáng tin cậy; không tự suy luận chỉ từ tiêu đề.
-3. Lưu URL nguồn chính xác và bằng chứng quyền sử dụng cho từng thành phần: lời, nhạc, bản phối, bản thu và ảnh.
-4. Nhập metadata ở trạng thái `draft`; kiểm tra dấu tiếng Việt, tìm kiếm có/không dấu và trùng lặp.
-5. Đối chiếu bản nhạc/hợp âm độc lập. Không tự tạo hợp âm và gắn nhãn là bản chuẩn.
-6. Chỉ xuất bản khi quyền sử dụng đã được rà soát và nội dung âm nhạc đã được kiểm tra.
-
-## Nguyên tắc an toàn dữ liệu
-
-- Không sửa `public/catalog-seed.json`, D1, R2, `songs`, `community_songs` hoặc registry hiện tại trong giai đoạn này.
-- Không đổi ID, slug hay URL của bất kỳ bài hát hiện có nào.
-- Không thay đổi component, API hoặc logic nhúng/phát YouTube.
-- Không dùng nội dung cache từ nhà cung cấp bên ngoài làm bằng chứng quyền sở hữu hoặc giấy phép.
-- Khi đồng bộ, chỉ thêm/cập nhật các bản ghi trong namespace Thánh ca theo ID riêng; không xóa bài khi nguồn tạm thời mất kết nối.
-- Giữ lại lịch sử thay đổi và bản sao catalog trước mỗi lần nhập hàng loạt.
-
-## Trạng thái
-
-Giai đoạn đầu chỉ thêm taxonomy và catalog rỗng độc lập. Đây chưa phải thư viện đã có đầy đủ lời, hợp âm hoặc video. Cần nguồn được cấp phép/cho phép và quy trình kiểm duyệt để nạp dữ liệu thật.
+- Không sửa D1 production hoặc R2 production từ workflow CI.
+- Không xóa bài khi nguồn tạm thời không phản hồi.
+- Không đổi ID/slug/URL của các bài hiện có.
+- Không thay đổi player, YouTube, SheetRenderer, catalog hiện tại hoặc API hiện hữu.
+- Upsert theo slug chỉ cập nhật metadata nguồn; không xóa lời/hợp âm/PDF/YouTube do biên tập viên hợp lệ đã bổ sung.
+- Mỗi bản ghi cần giữ URL nguồn, nguồn tên rõ ràng và trạng thái quyền.
