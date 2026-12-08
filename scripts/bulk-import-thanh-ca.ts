@@ -103,15 +103,6 @@ const sourceName = content.source.name || 'Vũ Lê Huân — Thánh ca Công gi�
 const rightsNote = content.source.rights ||
   'Chỉ metadata tham chiếu; không sao chép lời, giai điệu, PDF hoặc bản ghi âm.';
 
-const authorByNormalized = new Map<string, string>();
-for (const item of items) {
-  const author = (item.author || '').trim().slice(0, 180);
-  const normalized = normalizeVietnamese(author);
-  if (author && normalized && !authorByNormalized.has(normalized)) {
-    authorByNormalized.set(normalized, author);
-  }
-}
-
 const beforeOutput = d1(['--command', "SELECT COUNT(*) AS total FROM hymns WHERE source_name = " + sql(sourceName) + ';', '--json']);
 const beforeCount = parseCount(beforeOutput);
 const authors = new Map<string, string>();
