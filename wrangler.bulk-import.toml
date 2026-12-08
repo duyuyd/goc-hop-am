@@ -1,0 +1,8 @@
+name = "goc-hop-am-thanh-ca-import"
+compatibility_date = "2026-12-08"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "thanh-ca-test"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "./drizzle"
