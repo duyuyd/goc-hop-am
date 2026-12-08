@@ -190,7 +190,7 @@ await writeFile(proofPath, [
   'lyrics_copied=0',
   'chords_copied=0',
   '',
-].join('\\n'), 'utf8');
+].join('\n'), 'utf8');
 console.log('IMPORT_PROOF_' + proofPath);
 console.log('LYRICS_COPIED_0');
 console.log('CHORDS_COPIED_0');
