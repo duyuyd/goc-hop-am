@@ -56,7 +56,7 @@ jobs:
           }
           const urls = new Set();
           for (const item of source.items) {
-            if (!item.title || !item.author || !item.sourceId ||
+            if (!item.title || typeof item.author !== 'string' || !item.sourceId ||
                 !item.sourceUrl?.startsWith('https://cms.vulehuan.com/vi/tai-nguyen/thanh-ca/')) {
               throw new Error('Invalid source metadata record: ' + JSON.stringify(item));
             }
