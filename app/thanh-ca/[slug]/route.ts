@@ -1,7 +1,7 @@
 import { GET as hymnApi } from '../../api/hymns/route';
 
 export const dynamic = 'force-dynamic';
-const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch] ?? ch));
 
 export async function GET(request: Request, context:{params:Promise<{slug:string}>}) {
   const {slug}=await context.params;
