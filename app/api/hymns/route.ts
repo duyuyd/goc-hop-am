@@ -16,11 +16,27 @@ export async function GET(request: Request) {
     if (limited) return limited;
 
     const params = new URL(request.url).searchParams;
+    const slug = (params.get('slug') || '').trim();
+    if (slug) {
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 180) {
+        throw new AppError(400, 'Slug thánh ca không hợp lệ.');
+      }
+      const hymn = await database.prepare(`
+        SELECT h.id,h.title,h.slug,h.lyrics,h.chords,h.pdf_url,h.youtube_url,
+               h.author_id,a.name AS author,h.topic_id,t.name AS topic,
+               h.source_name,h.source_url,h.rights_status,h.review_state
+        FROM hymns h
+        LEFT JOIN hymn_authors a ON a.id = h.author_id
+        LEFT JOIN hymn_topics t ON t.id = h.topic_id
+        WHERE h.slug = ?
+        LIMIT 1
+      `).bind(slug).first();
+      return hymn ? json({ hymn }) : json({ error: 'Không tìm thấy Thánh ca.' }, 404);
+    }
     const page = positiveInt(params.get('page'), 1, 100_000, 'page');
     const limit = positiveInt(params.get('limit'), 20, 100, 'limit');
     const rawQuery = (params.get('q') || '').trim().slice(0, 120);
     const match = ftsQuery(rawQuery);
-    const database = db();
 
     if (rawQuery && !match) {
       return json({ total: 0, page, limit, data: [], query: rawQuery, hasMore: false });
