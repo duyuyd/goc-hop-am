@@ -48,7 +48,7 @@ jobs:
       - name: Fetch real public Catholic hymn metadata
         env:
           THANH_CA_MAX_PAGES: '160'
-          THANH_CA_DELAY_MS: '250'
+          THANH_CA_CONCURRENCY: '6'
         run: npx --yes tsx@4.20.6 scripts/fetch-real-hymns.ts --out data/thanh-ca/real-hymns.json
 
       - name: Bulk upsert metadata into D1 Local
