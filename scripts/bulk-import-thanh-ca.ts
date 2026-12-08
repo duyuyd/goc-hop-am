@@ -174,5 +174,21 @@ console.log('UPSERTED_' + items.length + '_HYMNS');
 console.log('INSERTED_' + inserted + '_HYMNS');
 console.log('D1_SOURCE_COUNT_' + afterSource);
 console.log('D1_TOTAL_HYMNS_COUNT_' + afterTotal);
+const proofPath = resolve(arg('proof', 'data/thanh-ca/import-proof.txt'));
+await mkdir(join(proofPath, '..'), { recursive: true });
+await writeFile(proofPath, [
+  'run_at=' + new Date().toISOString(),
+  'source_url=' + content.source.url,
+  'source_reported_total=' + (content.source.sourceReportedTotal ?? 'unknown'),
+  'source_file_item_count=' + items.length,
+  'd1_source_count=' + afterSource,
+  'd1_total_hymns_count=' + afterTotal,
+  'new_rows_inserted=' + inserted,
+  'upserted_rows=' + items.length,
+  'lyrics_copied=0',
+  'chords_copied=0',
+  '',
+].join('\\n'), 'utf8');
+console.log('IMPORT_PROOF_' + proofPath);
 console.log('LYRICS_COPIED_0');
 console.log('CHORDS_COPIED_0');
