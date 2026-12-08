@@ -182,6 +182,7 @@ await writeFile(proofPath, [
   'source_url=' + content.source.url,
   'source_reported_total=' + (content.source.sourceReportedTotal ?? 'unknown'),
   'source_file_item_count=' + items.length,
+  'source_complete=' + (content.uniqueItemCount === content.source.sourceReportedTotal),
   'd1_source_count=' + afterSource,
   'd1_total_hymns_count=' + afterTotal,
   'new_rows_inserted=' + inserted,
