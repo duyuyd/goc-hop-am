@@ -9,13 +9,13 @@ test('hymn API supports accentless pagination and safe slug detail lookup', asyn
   await sql.prepare(`INSERT INTO hymn_authors(id,name,normalized_name,created_at,updated_at)
     VALUES('author-1','Lm. Phương Anh','lm phuong anh',1,1)`).run();
   await sql.prepare(`INSERT INTO hymns(
-    id,title,slug,lyrics,chords,pdf_url,youtube_url,author_id,topic_id,search_vector,
-    source_name,source_url,rights_status,rights_note,review_state,created_at,updated_at
-  ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(
-    'hymn-1','Mẹ Côi','me-coi','','',null,null,'author-1',null,'me coi lm phuong anh',
-    'Vũ Lê Huân — metadata','https://cms.vulehuan.com/vi/tai-nguyen/thanh-ca/me-coi-id12345678',
-    'metadata-reference-only','metadata only','metadata-only',1,1
+    id,title,slug,source_name,source_url,created_at,updated_at
+  ) VALUES(?,?,?,?,?,?,?)`).bind(
+    'hymn-1','Mẹ Côi','me-coi','Vũ Lê Huân — metadata',
+    'https://cms.vulehuan.com/vi/tai-nguyen/thanh-ca/me-coi-id12345678',1,1
   ).run();
+  await sql.prepare(`UPDATE hymns SET author_id=?,search_vector=? WHERE id=?`)
+    .bind('author-1','me coi lm phuong anh','hymn-1').run();
   await sql.prepare('INSERT INTO hymns_fts(rowid,title,search_vector) SELECT rowid,title,search_vector FROM hymns WHERE id=?').bind('hymn-1').run();
 
   const search = await GET(new Request('https://test.example/api/hymns?q=me%20coi&page=1&limit=20'));
