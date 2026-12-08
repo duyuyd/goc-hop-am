@@ -35,3 +35,13 @@ test('rejects non-song route and deduplicates a repeated source link', () => {
   `;
   assert.equal(parseVulehuanListing(html).items.length, 1);
 });
+
+test('source parser keeps version URLs distinct even when titles and authors are identical', () => {
+  const html = `
+    <a href="/vi/tai-nguyen/thanh-ca/ave-maria-lm-kim-long-epY9pM7Ez61">Ave Maria- Lm. Kim Long</a>
+    <a href="/vi/tai-nguyen/thanh-ca/ave-maria-lm-kim-long-b68YlZ2g90n">Ave Maria- Lm. Kim Long</a>
+  `;
+  const parsed = parseVulehuanListing(html);
+  assert.equal(parsed.items.length, 2);
+  assert.notEqual(parsed.items[0].sourceId, parsed.items[1].sourceId);
+});
