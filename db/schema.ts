@@ -65,3 +65,67 @@ export const communityPosts = sqliteTable('community_posts', {
  state:text('state',{enum:['published','resolved','hidden']}).notNull().default('published'),
  createdAt:integer('created_at').notNull(),
 }, table => [index('community_posts_by_song').on(table.songRef,table.createdAt,table.id)]);
+
+
+/** Independent Catholic hymn metadata; lyrics/chords remain empty until licensed and reviewed. */
+export const hymnAuthors = sqliteTable('hymn_authors', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  normalizedName: text('normalized_name').notNull().unique(),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+export const hymnTopics = sqliteTable('hymn_topics', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  normalizedName: text('normalized_name').notNull().unique(),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+export const hymns = sqliteTable('hymns', {
+  id: text('id').primaryKey(),
+  title: text('title').notNull(),
+  slug: text('slug').notNull().unique(),
+  lyrics: text('lyrics').notNull().default(''),
+  chords: text('chords').notNull().default(''),
+  pdfUrl: text('pdf_url'),
+  youtubeUrl: text('youtube_url'),
+  authorId: text('author_id').references(() => hymnAuthors.id, { onDelete: 'set null' }),
+  topicId: text('topic_id').references(() => hymnTopics.id, { onDelete: 'set null' }),
+  searchVector: text('search_vector').notNull().default(''),
+  sourceName: text('source_name').notNull(),
+  sourceUrl: text('source_url').notNull().unique(),
+  rightsStatus: text('rights_status').notNull().default('metadata-reference-only'),
+  rightsNote: text('rights_note').notNull().default(''),
+  reviewState: text('review_state').notNull().default('metadata-only'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+}, table => [
+  index('hymns_title_idx').on(table.title),
+  index('hymns_author_idx').on(table.authorId),
+  index('hymns_topic_idx').on(table.topicId),
+  index('hymns_updated_at_idx').on(table.updatedAt),
+]);
+
+export const hymnVersions = sqliteTable('hymn_versions', {
+  id: text('id').primaryKey(),
+  hymnId: text('hymn_id').notNull().references(() => hymns.id, { onDelete: 'cascade' }),
+  versionSlug: text('version_slug').notNull(),
+  label: text('label').notNull().default(''),
+  musicalKey: text('musical_key'),
+  lyrics: text('lyrics').notNull().default(''),
+  chords: text('chords').notNull().default(''),
+  pdfUrl: text('pdf_url'),
+  sourceUrl: text('source_url'),
+  sourceName: text('source_name').notNull().default(''),
+  rightsStatus: text('rights_status').notNull().default('permission-required'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+}, table => [
+  uniqueIndex('hymn_versions_hymn_slug_unique').on(table.hymnId, table.versionSlug),
+  index('hymn_versions_hymn_idx').on(table.hymnId),
+]);
+
+/** hymns_fts is a SQLite FTS5 virtual table maintained by drizzle/0006_thanh_ca_library.sql triggers. */
