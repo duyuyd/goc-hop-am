@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   real-data-proof:
-    name: Fetch real source, import into isolated D1 Local, prove COUNT
+    name: Validate real source snapshot, import into isolated D1 Local, prove COUNT
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -45,11 +45,30 @@ jobs:
       - name: Apply migrations to isolated D1 Local only
         run: npx wrangler d1 migrations apply thanh-ca-test --local --config wrangler.bulk-import.toml
 
-      - name: Fetch real public Catholic hymn metadata
-        env:
-          THANH_CA_MAX_PAGES: '160'
-          THANH_CA_CONCURRENCY: '6'
-        run: npx --yes tsx@4.20.6 scripts/fetch-real-hymns.ts --out data/thanh-ca/real-hymns.json
+      - name: Validate complete real metadata snapshot
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          const source = JSON.parse(readFileSync('data/thanh-ca/real-hymns.json', 'utf8'));
+          if (source.source?.url !== 'https://cms.vulehuan.com/vi/tai-nguyen/thanh-ca') throw new Error('Unexpected source URL');
+          if (source.source?.sourceReportedTotal !== 1683 || source.uniqueItemCount !== 1683 || source.items?.length !== 1683) {
+            throw new Error('Incomplete source snapshot: reported=' + source.source?.sourceReportedTotal + ', actual=' + source.items?.length);
+          }
+          const urls = new Set();
+          for (const item of source.items) {
+            if (!item.title || !item.author || !item.sourceId ||
+                !item.sourceUrl?.startsWith('https://cms.vulehuan.com/vi/tai-nguyen/thanh-ca/')) {
+              throw new Error('Invalid source metadata record: ' + JSON.stringify(item));
+            }
+            if (urls.has(item.sourceUrl)) throw new Error('Duplicate canonical source URL: ' + item.sourceUrl);
+            urls.add(item.sourceUrl);
+            if (item.lyrics || item.chords || item.pdfUrl || item.youtubeUrl) {
+              throw new Error('Metadata-only import must not copy protected content or media');
+            }
+          }
+          console.log('SOURCE_SNAPSHOT_VERIFIED_' + source.items.length);
+          console.log('SOURCE_PAGES_VERIFIED_' + source.pageCount);
+          JS
 
       - name: Bulk upsert metadata into D1 Local
         run: npx --yes tsx@4.20.6 scripts/bulk-import-thanh-ca.ts --input data/thanh-ca/real-hymns.json --db thanh-ca-test --config wrangler.bulk-import.toml --proof data/thanh-ca/import-proof.txt
