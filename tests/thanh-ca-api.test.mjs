@@ -16,7 +16,7 @@ test('hymn API supports accentless pagination and safe slug detail lookup', asyn
   ).run();
   await sql.prepare(`UPDATE hymns SET author_id=?,search_vector=? WHERE id=?`)
     .bind('author-1','me coi lm phuong anh','hymn-1').run();
-  await sql.prepare('INSERT INTO hymns_fts(rowid,title,search_vector) SELECT rowid,title,search_vector FROM hymns WHERE id=?').bind('hymn-1').run();
+  // The migration's AFTER INSERT trigger populates hymns_fts automatically.
 
   const search = await GET(new Request('https://test.example/api/hymns?q=me%20coi&page=1&limit=20'));
   assert.equal(search.status,200);
