@@ -16,6 +16,7 @@ export async function GET(request: Request) {
     if (limited) return limited;
 
     const params = new URL(request.url).searchParams;
+    const database = db();
     const slug = (params.get('slug') || '').trim();
     if (slug) {
       if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 180) {
