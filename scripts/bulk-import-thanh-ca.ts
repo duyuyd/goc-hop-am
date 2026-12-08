@@ -153,6 +153,7 @@ for (let start = 0; start < imported.length; start += 40) {
       title=excluded.title,
       author_id=excluded.author_id,
       source_url=excluded.source_url,
+      search_vector=excluded.search_vector,
       source_name=excluded.source_name,
       rights_status=excluded.rights_status,
       rights_note=excluded.rights_note,
