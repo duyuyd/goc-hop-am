@@ -1,30 +1,32 @@
-# Production deploy — Góc Hợp Âm
+# Production release for Góc Hợp Âm
 
-Workflow: [Deploy Production](.github/workflows/deploy-production.yml)
+Workflow: [deploy-production.yml](.github/workflows/deploy-production.yml)
 
-## GitHub secrets
+## Required GitHub secrets
 
-Trong GitHub: **Settings → Secrets and variables → Actions → New repository secret**
+Open **Settings → Secrets and variables → Actions → Secrets** and add:
 
-- `CLOUDFLARE_API_TOKEN`: API token giới hạn trong Cloudflare account sở hữu zone/project. Cần quyền **Account / D1 / Edit**, **Account / Workers Scripts / Edit**, **Account / Cloudflare Pages / Edit** (tùy chính sách giao diện Cloudflare hiện hành).
-- `CLOUDFLARE_ACCOUNT_ID`: Account ID của tài khoản Cloudflare chứa D1 và Pages.
+- `CLOUDFLARE_API_TOKEN`: a scoped Cloudflare API token with Account D1 Edit, Workers Scripts Edit, and Pages permissions required by the existing deployment layout.
+- `CLOUDFLARE_ACCOUNT_ID`: account identifier for the Cloudflare account that owns the production database and deployment.
 
-Không đưa token vào file, commit, artifact hoặc chat.
+Do not put the token in this repository, in artifacts, or in chat.
 
-## GitHub Actions variables
+## Required GitHub Actions variables
 
-Mở **Settings → Secrets and variables → Actions → Variables** và khai báo:
+Add these under **Settings → Secrets and variables → Actions → Variables**:
 
-- `D1_DATABASE_ID`: ID của database D1 Production hiện đang được Pages binding `DB` sử dụng. Không nhập ID của D1 Local hay placeholder.
-- `D1_DATABASE_NAME`: tên đúng của database đó.
-- `CLOUDFLARE_PAGES_PROJECT`: tên Pages project đã tồn tại (không tự tạo project mới).
+- `D1_DATABASE_ID`: the ID of the existing production database used by the live app's `DB` binding.
+- `D1_DATABASE_NAME`: exact Cloudflare D1 database name for that ID.
+- `CLOUDFLARE_PAGES_PROJECT`: documented project name for the public Pages gateway (retained for reference; the production build runs as a Worker deployment because this repository's build is a vinext Cloudflare Worker, not a static `out/` Pages site).
 
-Workflow cố ý không tạo D1 mới. Một database rỗng mới không chứa 3.886 sheet hiện hữu và không phải phương án migration an toàn.
+The workflow uses the existing D1; it deliberately does not create a new empty database. Confirm the ID against the existing runtime before setting the variable.
 
-## Điều kiện chạy
+## Execution and safety checks
 
-Push lên `main` sẽ kích hoạt workflow. Chạy thủ công cần nhập đúng chuỗi `DEPLOY`. Job dùng GitHub Environment `production`; nên bật Required reviewers cho environment này.
+A push to `main` starts the workflow. Manual run requires the exact input `DEPLOY`. Configure a GitHub Environment named `production` and enable required reviewers.
 
-Job sẽ kiểm tra baseline trước. Nó dừng nếu không thấy đúng 3.886 hàng trong `sheets`, lưu snapshot trước migration, rồi chạy migration và import idempotent. Nếu repository chưa có file JSON canonical với đúng 3.886 bản ghi, workflow dừng và không bịa dữ liệu. Workflow không xóa hoặc thay thế bảng cũ.
+The workflow first asserts `SELECT COUNT(*) FROM sheets` equals 3,886, then records a pre-write snapshot of the current sheet table. It applies additive migrations and inserts the 3,886-entry first-party catalogue into an additive index without overwriting IDs or content. It separately inserts 1,683 *metadata-only* hymns using `INSERT OR IGNORE`; the import does not copy lyrics, chord arrangements, PDFs, or recordings.
 
-**Lưu ý:** PR hiện có metadata Thánh ca tham chiếu (title/author/source URL), không chứa lời/hợp âm/PDF/video. 1.683 không đồng nghĩa 1.683 sheet có lời/hợp âm.
+The existing `public/ban-pho/catalog.json` is the 3,886-entry catalogue source. It is not a full backup of each asset binary. The actual live `sheets` table remains the authoritative sheet count; the workflow does not create a table called `sheets` on a new empty database.
+
+The D1 backup and count logs are uploaded as a 30-day artifact. Deployment occurs only after the post-import count checks pass. No production count can be claimed until a run with valid Cloudflare credentials and the correct D1 ID completes.
