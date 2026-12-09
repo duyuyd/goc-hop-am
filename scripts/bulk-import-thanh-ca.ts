@@ -41,6 +41,8 @@ function stableSlug(item: SourceItem): string {
   return 'vulehuan-' + pathSlug.toLowerCase().replace(/[^a-z0-9-]+/g, '-').slice(0, 150) +
     '-' + sha(item.sourceUrl).slice(0, 10);
 }
+const insertMode = process.argv.includes('--insert-ignore') ? 'ignore' : 'upsert';
+
 function d1(args: string[]): string {
   const result = spawnSync('npx', ['wrangler', 'd1', 'execute', database, '--local', '--config', config, ...args], {
     encoding: 'utf8',
@@ -145,20 +147,25 @@ for (const item of items) {
 }
 for (let start = 0; start < imported.length; start += 40) {
   const rows = imported.slice(start, start + 40).map((values) => '(' + values.join(',') + ')');
-  const statement = `INSERT INTO hymns (
-      id,title,slug,lyrics,chords,pdf_url,youtube_url,author_id,topic_id,search_vector,
-      source_name,source_url,rights_status,rights_note,review_state,created_at,updated_at
-    ) VALUES ${rows.join(',')}
-    ON CONFLICT(slug) DO UPDATE SET
-      title=excluded.title,
-      author_id=excluded.author_id,
-      source_url=excluded.source_url,
-      search_vector=excluded.search_vector,
-      source_name=excluded.source_name,
-      rights_status=excluded.rights_status,
-      rights_note=excluded.rights_note,
-      review_state=excluded.review_state,
-      updated_at=excluded.updated_at;`;
+  const statement = insertMode === 'ignore'
+    ? `INSERT OR IGNORE INTO hymns (
+        id,title,slug,lyrics,chords,pdf_url,youtube_url,author_id,topic_id,search_vector,
+        source_name,source_url,rights_status,rights_note,review_state,created_at,updated_at
+      ) VALUES ${rows.join(',')};`
+    : `INSERT INTO hymns (
+        id,title,slug,lyrics,chords,pdf_url,youtube_url,author_id,topic_id,search_vector,
+        source_name,source_url,rights_status,rights_note,review_state,created_at,updated_at
+      ) VALUES ${rows.join(',')}
+      ON CONFLICT(slug) DO UPDATE SET
+        title=excluded.title,
+        author_id=excluded.author_id,
+        source_url=excluded.source_url,
+        search_vector=excluded.search_vector,
+        source_name=excluded.source_name,
+        rights_status=excluded.rights_status,
+        rights_note=excluded.rights_note,
+        review_state=excluded.review_state,
+        updated_at=excluded.updated_at;`;
   const file = join(tmpdir(), 'goc-hop-am-hymns-' + start + '.sql');
   await writeFile(file, statement, 'utf8');
   d1(['--file', file]);
