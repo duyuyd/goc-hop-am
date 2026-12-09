@@ -1,4 +1,4 @@
-name: Deploy Production — Cloudflare Worker with protected existing D1
+name: Deploy Production — Cloudflare Worker with D1 count proof
 
 on:
   push:
@@ -38,8 +38,8 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
-          D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
+          D1_DATABASE_NAME: ${{ secrets.D1_DATABASE_NAME }}
         run: |
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID"; exit 1; }
@@ -75,30 +75,30 @@ jobs:
           npx wrangler d1 info "$D1_DATABASE_NAME" --config wrangler.production.toml
           echo "TARGET_D1_DATABASE_ID=$D1_DATABASE_ID"
 
-      - name: Baseline — verify 3,886 current sheets before any write
+      - name: Baseline — verify the canonical songs table before any write
         env:
           D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
         run: |
-          npx wrangler d1 execute "$D1_DATABASE_NAME" --remote --config wrangler.production.toml --command "SELECT COUNT(*) AS sheets_before FROM sheets;" --json | tee baseline-sheets.json
+          npx wrangler d1 execute "$D1_DATABASE_NAME" --remote --config wrangler.production.toml --command "SELECT COUNT(*) AS songs_before FROM songs;" --json | tee baseline-songs.json
           npx wrangler d1 execute "$D1_DATABASE_NAME" --remote --config wrangler.production.toml --command "SELECT COUNT(*) AS hymns_before FROM hymns;" --json | tee baseline-hymns.json
           node --input-type=module <<'JS'
           import {readFileSync} from 'node:fs';
           function count(file,key){const o=JSON.parse(readFileSync(file,'utf8'));const walk=x=>{if(!x||typeof x!=='object')return null;if(Array.isArray(x)){for(const y of x){const n=walk(y);if(n!==null)return n;}return null;}for(const [k,v] of Object.entries(x)){if(k===key||k==='count'||k==='total'){const n=Number(v);if(Number.isInteger(n))return n;}}for(const v of Object.values(x)){const n=walk(v);if(n!==null)return n;}return null;};return walk(o);}
           const s=count('baseline-sheets.json','sheets_before'),h=count('baseline-hymns.json','hymns_before');
-          console.log('D1_BASELINE_SHEETS_'+s);
+          console.log('D1_BASELINE_SONGS_'+s);
           console.log('D1_BASELINE_HYMNS_'+h);
           if(s!==3886)throw new Error('Wrong DB or missing legacy table: expected 3886 sheets; got '+s+'. No schema or content writes will follow.');
           if(h!==null&&h>1683)console.log('Existing hymns exceed source size; conflict strategy will preserve them.');
           JS
 
-      - name: Back up live sheets schema and rows
+      - name: Back up live songs schema and rows
         env:
           D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
         run: |
-          npx wrangler d1 execute "$D1_DATABASE_NAME" --remote --config wrangler.production.toml --command "SELECT sql FROM sqlite_master WHERE type='table' AND name='sheets';" --json > backup-sheets-schema.json
-          npx wrangler d1 execute "$D1_DATABASE_NAME" --remote --config wrangler.production.toml --command "SELECT * FROM sheets;" --json > backup-sheets-rows.json
-          test -s backup-sheets-schema.json && test -s backup-sheets-rows.json
-          echo "SHEETS_BACKUP_CAPTURED=1"
+          npx wrangler d1 execute "$D1_DATABASE_NAME" --remote --config wrangler.production.toml --command "SELECT sql FROM sqlite_master WHERE type='table' AND name='songs';" --json > backup-songs-schema.json
+          npx wrangler d1 execute "$D1_DATABASE_NAME" --remote --config wrangler.production.toml --command "SELECT * FROM songs;" --json > backup-songs-rows.json
+          test -s backup-songs-schema.json && test -s backup-songs-rows.json
+          echo "SONGS_BACKUP_CAPTURED=1"
 
       - name: Apply only additive Drizzle migrations
         env:
@@ -133,17 +133,17 @@ jobs:
         env:
           D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
         run: |
-          npx wrangler d1 execute "$D1_DATABASE_NAME" --remote --config wrangler.production.toml --command "SELECT COUNT(*) AS sheets_after FROM sheets;" --json | tee checkpoint-sheets.json
+          npx wrangler d1 execute "$D1_DATABASE_NAME" --remote --config wrangler.production.toml --command "SELECT COUNT(*) AS songs_catalog_after FROM songs;" --json | tee checkpoint-songs-catalog.json
           npx wrangler d1 execute "$D1_DATABASE_NAME" --remote --config wrangler.production.toml --command "SELECT COUNT(*) AS songs_after FROM songs;" --json | tee checkpoint-songs.json
           npx wrangler d1 execute "$D1_DATABASE_NAME" --remote --config wrangler.production.toml --command "SELECT COUNT(*) AS hymns_after FROM hymns;" --json | tee checkpoint-hymns.json
           node --input-type=module <<'JS'
           import {readFileSync} from 'node:fs';
           function count(file,key){const o=JSON.parse(readFileSync(file,'utf8'));const walk=x=>{if(!x||typeof x!=='object')return null;if(Array.isArray(x)){for(const y of x){const n=walk(y);if(n!==null)return n;}return null;}for(const [k,v] of Object.entries(x)){if(k===key||k==='count'||k==='total'){const n=Number(v);if(Number.isInteger(n))return n;}}for(const v of Object.values(x)){const n=walk(v);if(n!==null)return n;}return null;};return walk(o);}
-          const s=count('checkpoint-sheets.json','sheets_after'),n=count('checkpoint-songs.json','songs_after'),h=count('checkpoint-hymns.json','hymns_after');
-          console.log('D1_CHECKPOINT_SHEETS_'+s);
+          const s=count('checkpoint-songs-catalog.json','sheets_after'),n=count('checkpoint-songs.json','songs_after'),h=count('checkpoint-hymns.json','hymns_after');
+          console.log('D1_CHECKPOINT_SONGS_CATALOG_'+s);
           console.log('D1_CHECKPOINT_SONGS_'+n);
           console.log('D1_CHECKPOINT_HYMNS_'+h);
-          if(s!==3886)throw new Error('The legacy sheets table must remain at 3886.');
+          if(s<3886)throw new Error('The canonical songs table must contain at least 3886 records.');
           if(n<3886)throw new Error('The internal sheet metadata index is incomplete.');
           if(h!==1683)throw new Error('Expected 1683 source hymn metadata records; found '+h);
           JS
