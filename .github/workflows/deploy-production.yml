@@ -120,7 +120,7 @@ jobs:
         env:
           D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
         run: |
-          npx --yes tsx@4.20.6 scripts/bulk-import-thanh-ca.ts --input data/thanh-ca/real-hymns.json --db "$D1_DATABASE_NAME" --config wrangler.production.toml --insert-ignore
+          npx --yes tsx@4.20.6 scripts/bulk-import-thanh-ca.ts --input data/thanh-ca/real-hymns.json --db "$D1_DATABASE_NAME" --config wrangler.production.toml --insert-ignore --remote
           
       - name: Production checkpoint — preserve 3,886 sheets and 1,683 hymns
         env:
@@ -139,7 +139,12 @@ jobs:
           JS
 
       - name: Build Cloudflare production output
-        run: npm run build
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npm run build
+          if [ ! -d dist ]; then echo '::error::Build output dist/ missing. Refusing Pages deploy.'; exit 1; fi
 
       - name: Deploy Pages production
         env:
@@ -147,8 +152,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PAGES_PROJECT_NAME: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
         run: |
-          test -d out || { echo "::error::Build output ./out missing. Deploy is blocked rather than uploading an unknown directory."; exit 1; }
-          npx wrangler pages deploy ./out --project-name="$PAGES_PROJECT_NAME"
+          test -d out || { echo "::error::Build output ./dist missing. Deploy is blocked rather than uploading an unknown directory."; exit 1; }
+          npx wrangler pages deploy ./dist --project-name="$PAGES_PROJECT_NAME"
 
       - name: Upload production logs and D1 backup proof
         if: always()
