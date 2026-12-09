@@ -42,10 +42,10 @@ jobs:
           D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
           D1_DATABASE_NAME: ${{ secrets.D1_DATABASE_NAME }}
         run: |
-          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN"; exit 1; }
-          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID"; exit 1; }
-          test -n "$D1_DATABASE_ID" || { echo "::error::Missing verified existing D1_DATABASE_ID"; exit 1; }
-          test -n "$D1_DATABASE_NAME" || { echo "::error::Missing D1_DATABASE_NAME"; exit 1; }
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::CLOUDFLARE_API_TOKEN was not injected into the production job environment"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::CLOUDFLARE_ACCOUNT_ID was not injected into the production job environment"; exit 1; }
+          test -n "$D1_DATABASE_ID" || { echo "::error::D1_DATABASE_ID was not injected into the production job environment"; exit 1; }
+          test -n "$D1_DATABASE_NAME" || { echo "::error::D1_DATABASE_NAME was not injected into the production job environment"; exit 1; }
           echo "CLOUDFLARE_CREDENTIALS_PRESENT=1"
           echo "TARGET_D1_NAME=$D1_DATABASE_NAME"
 
