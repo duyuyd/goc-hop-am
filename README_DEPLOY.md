@@ -1,28 +1,34 @@
-# Production deploy — Góc Hợp Âm
+# Production deployment — Góc Hợp Âm
 
 Workflow: [Deploy Production](.github/workflows/deploy-production.yml)
 
-## GitHub Actions Secrets
+## GitHub Actions secrets
 
 Open **Settings → Secrets and variables → Actions → Secrets** and add:
 
-- `CLOUDFLARE_API_TOKEN`: Cloudflare API token with the D1 Edit and Workers Scripts Edit permissions required by this deployment.
-- `CLOUDFLARE_ACCOUNT_ID`: Cloudflare account ID.
-- `D1_DATABASE_ID`: exact database ID copied from the target D1 database in Cloudflare Dashboard.
-- `D1_DATABASE_NAME`: exact name of that same D1 database.
+- `CLOUDFLARE_API_TOKEN`: Cloudflare API token limited to the account that owns the existing D1 and Pages project. Grant **D1 Edit** and **Cloudflare Pages Edit**. Do not grant broader permissions unless your Cloudflare account UI requires them.
+- `CLOUDFLARE_ACCOUNT_ID`: Cloudflare Account ID.
+- `D1_DATABASE_ID`: exact ID of the existing production D1 database used by the live app.
+- `D1_DATABASE_NAME`: exact name belonging to that same database ID.
 
-The workflow reads `D1_DATABASE_ID` and `D1_DATABASE_NAME` from `secrets.*`, not Actions Variables. Never commit or paste the API token into files, logs, or chat.
+Never commit the token or paste it in chat, logs, or artifacts.
 
-## Workflow
+## Optional GitHub Actions variable
 
-A push to `main` starts this workflow. A manual run requires `confirm_production=DEPLOY`.
+Under **Settings → Secrets and variables → Actions → Variables**, add:
 
-The job writes a temporary Wrangler config with the provided D1 name and ID, checks the database, captures baseline counts and backup files, applies the additive Drizzle migrations, imports the catalogue JSON to `songs` using `INSERT OR IGNORE`, imports the 1,683 metadata-only hymn records to `hymns` using `INSERT OR IGNORE`, verifies both counts against remote D1, builds the Vinext Worker output and deploys it. The final smoke test checks the public Pages gateway.
+- `CLOUDFLARE_PAGES_PROJECT`: existing Pages project name. The default is `gochopam`, matching the public hostname `gochopam.pages.dev`.
 
-The verified table names in this repository are:
-- Sheet/song catalogue: `songs` (not `sheets`).
-- Catholic hymn metadata: `hymns`.
+## What the workflow does
 
-Expected post-import counts: `songs >= 3886` and `hymns = 1683`. The hymn data is source-attributed metadata only; it does not copy lyrics, chords, scores, PDFs, or recordings.
+A push to `main` starts the workflow. A manual run requires the input `confirm_production=DEPLOY`. It uses only the existing D1 database; it does not create an empty replacement database.
 
-The repository build emits a Cloudflare Worker bundle at `dist/server/wrangler.json`; it does not emit a static `./out` directory. The workflow therefore uses the Worker deployment command followed by the Pages gateway smoke test.
+Before any D1 write, the workflow checks that the existing `songs` table has exactly 3,886 rows and saves a backup of its schema and rows. In this repository the legacy catalogue table is named `songs`, not `sheets`; the 3,886-entry source index is `public/ban-pho/catalog.json`. The importer adds source metadata with `INSERT OR IGNORE`; it does not replace existing song rows or download/copy PDFs and score files.
+
+The workflow applies the additive hymn migration, imports 1,683 Catholic hymn *metadata-only* entries with `INSERT OR IGNORE`, then checks that the legacy `songs` count has not fallen below 3,886 and that `hymns` contains exactly 1,683 entries. The hymn catalogue contains title, author, and source reference only; it does not contain lyrics, chords, PDF scores, audio, or YouTube videos.
+
+Finally, it publishes the existing Cloudflare Pages gateway using `wrangler pages deploy ./public` and runs the public Pages smoke test. The Pages project contains `functions/_middleware.js`, which forwards requests to the existing Sites backend at `goc-hop-am.onwardcrust.chatgpt.site`. Publishing Pages updates that gateway/proxy; it does not independently redeploy the separate Sites backend. The app backend's release remains governed by the connected Sites deployment process.
+
+## Wrangler configuration
+
+The root `wrangler.toml` configures only the Pages gateway and its `./public` output. The workflow writes a temporary `wrangler.production.toml` from the supplied D1 secrets for remote D1 commands. No production database ID or credential is stored in Git.
