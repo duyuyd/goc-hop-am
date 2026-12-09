@@ -1,4 +1,4 @@
-name: Deploy Production — Cloudflare Worker with D1 count proof
+name: Deploy Production — existing D1 and Cloudflare Pages gateway
 
 on:
   push:
@@ -31,6 +31,7 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
 
@@ -48,16 +49,14 @@ jobs:
           echo "CLOUDFLARE_CREDENTIALS_PRESENT=1"
           echo "TARGET_D1_NAME=$D1_DATABASE_NAME"
 
-      - name: Write temporary production Wrangler config
+      - name: Write temporary Wrangler config for the existing backend D1
         env:
           D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
           D1_DATABASE_NAME: ${{ secrets.D1_DATABASE_NAME }}
         run: |
           cat > wrangler.production.toml <<EOF
-          name = "goc-hop-am-production"
+          name = "goc-hop-am-d1-maintenance"
           compatibility_date = "2026-12-09"
-          compatibility_flags = ["nodejs_compat"]
-          main = "./worker/index.ts"
           [[d1_databases]]
           binding = "DB"
           database_name = "$D1_DATABASE_NAME"
@@ -65,33 +64,38 @@ jobs:
           migrations_dir = "./drizzle"
           EOF
 
-      - name: Verify D1 target identity
+      - name: Verify existing D1 identity
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           D1_DATABASE_NAME: ${{ secrets.D1_DATABASE_NAME }}
-          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
-        run: |
-          npx wrangler d1 info "$D1_DATABASE_NAME" --config wrangler.production.toml
-          echo "TARGET_D1_DATABASE_ID=$D1_DATABASE_ID"
+        run: npx wrangler d1 info "$D1_DATABASE_NAME" --config wrangler.production.toml
 
-      - name: Baseline — verify the canonical songs table before any write
+      - name: Baseline — require the existing catalogue to contain 3,886 rows
         env:
           D1_DATABASE_NAME: ${{ secrets.D1_DATABASE_NAME }}
         run: |
           npx wrangler d1 execute "$D1_DATABASE_NAME" --remote --config wrangler.production.toml --command "SELECT COUNT(*) AS songs_before FROM songs;" --json | tee baseline-songs.json
-          npx wrangler d1 execute "$D1_DATABASE_NAME" --remote --config wrangler.production.toml --command "SELECT COUNT(*) AS hymns_before FROM hymns;" --json | tee baseline-hymns.json
           node --input-type=module <<'JS'
           import {readFileSync} from 'node:fs';
-          function count(file,key){const o=JSON.parse(readFileSync(file,'utf8'));const walk=x=>{if(!x||typeof x!=='object')return null;if(Array.isArray(x)){for(const y of x){const n=walk(y);if(n!==null)return n;}return null;}for(const [k,v] of Object.entries(x)){if(k===key||k==='count'||k==='total'){const n=Number(v);if(Number.isInteger(n))return n;}}for(const v of Object.values(x)){const n=walk(v);if(n!==null)return n;}return null;};return walk(o);}
-          const s=count('baseline-songs.json','songs_before'),h=count('baseline-hymns.json','hymns_before');
-          console.log('D1_BASELINE_SONGS_'+s);
-          console.log('D1_BASELINE_HYMNS_'+h);
-          if(s!==3886)throw new Error('Wrong DB or missing legacy table: expected 3886 sheets; got '+s+'. No schema or content writes will follow.');
-          if(h!==null&&h>1683)console.log('Existing hymns exceed source size; conflict strategy will preserve them.');
+          const root=JSON.parse(readFileSync('baseline-songs.json','utf8'));
+          const walk=x=>{
+            if(!x||typeof x!=='object')return null;
+            if(Array.isArray(x)){for(const y of x){const n=walk(y);if(n!==null)return n;}return null;}
+            for(const [k,v] of Object.entries(x)){
+              if(k==='songs_before'||k==='count'||k==='total'){
+                const n=Number(v);if(Number.isInteger(n))return n;
+              }
+            }
+            for(const v of Object.values(x)){const n=walk(v);if(n!==null)return n;}
+            return null;
+          };
+          const count=walk(root);
+          console.log('D1_BASELINE_SONGS_'+count);
+          if(count!==3886)throw new Error('Expected 3,886 existing catalogue rows. No D1 writes or deploy will run.');
           JS
 
-      - name: Back up live songs schema and rows
+      - name: Back up the existing catalogue schema and rows
         env:
           D1_DATABASE_NAME: ${{ secrets.D1_DATABASE_NAME }}
         run: |
@@ -100,88 +104,85 @@ jobs:
           test -s backup-songs-schema.json && test -s backup-songs-rows.json
           echo "SONGS_BACKUP_CAPTURED=1"
 
-      - name: Apply only additive Drizzle migrations
+      - name: Apply additive hymn migration
         env:
           D1_DATABASE_NAME: ${{ secrets.D1_DATABASE_NAME }}
         run: npx wrangler d1 migrations apply "$D1_DATABASE_NAME" --remote --config wrangler.production.toml
 
-      - name: Validate canonical 3,886-sheet catalogue file
+      - name: Validate the canonical 3,886-entry metadata catalogue
         run: |
           node --input-type=module <<'JS'
           import {readFileSync} from 'node:fs';
           const value=JSON.parse(readFileSync('public/ban-pho/catalog.json','utf8'));
-          if(!Array.isArray(value.items)||value.items.length!==3886)throw new Error('Expected 3,886 canonical entries');
-          if(new Set(value.items.map(x=>x.id)).size!==3886)throw new Error('Duplicate sheet IDs');
+          if(!Array.isArray(value.items)||value.items.length!==3886)throw new Error('Expected exactly 3,886 source entries.');
+          if(new Set(value.items.map(x=>x.id)).size!==3886)throw new Error('Duplicate catalogue IDs.');
           console.log('SHEET_CATALOG_SOURCE_VALIDATED_'+value.items.length);
           JS
 
-      - name: Import catalogue metadata using INSERT OR IGNORE
+      - name: Import catalogue metadata without overwriting existing rows
         env:
           D1_DATABASE_NAME: ${{ secrets.D1_DATABASE_NAME }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: node scripts/import-sheets-production.mjs
 
-      - name: Import 1,683 metadata-only hymns using INSERT OR IGNORE
+      - name: Import 1,683 metadata-only Catholic hymns with INSERT OR IGNORE
         env:
           D1_DATABASE_NAME: ${{ secrets.D1_DATABASE_NAME }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes tsx@4.20.6 scripts/bulk-import-thanh-ca.ts --input data/thanh-ca/real-hymns.json --db "$D1_DATABASE_NAME" --config wrangler.production.toml --insert-ignore --remote
 
-      - name: Checkpoint — ensure current sheets stayed 3,886 and metadata tables are complete
+      - name: Checkpoint — preserve 3,886 original rows and verify metadata counts
         env:
           D1_DATABASE_NAME: ${{ secrets.D1_DATABASE_NAME }}
         run: |
-          npx wrangler d1 execute "$D1_DATABASE_NAME" --remote --config wrangler.production.toml --command "SELECT COUNT(*) AS songs_catalog_after FROM songs;" --json | tee checkpoint-songs-catalog.json
           npx wrangler d1 execute "$D1_DATABASE_NAME" --remote --config wrangler.production.toml --command "SELECT COUNT(*) AS songs_after FROM songs;" --json | tee checkpoint-songs.json
           npx wrangler d1 execute "$D1_DATABASE_NAME" --remote --config wrangler.production.toml --command "SELECT COUNT(*) AS hymns_after FROM hymns;" --json | tee checkpoint-hymns.json
           node --input-type=module <<'JS'
           import {readFileSync} from 'node:fs';
-          function count(file,key){const o=JSON.parse(readFileSync(file,'utf8'));const walk=x=>{if(!x||typeof x!=='object')return null;if(Array.isArray(x)){for(const y of x){const n=walk(y);if(n!==null)return n;}return null;}for(const [k,v] of Object.entries(x)){if(k===key||k==='count'||k==='total'){const n=Number(v);if(Number.isInteger(n))return n;}}for(const v of Object.values(x)){const n=walk(v);if(n!==null)return n;}return null;};return walk(o);}
-          const s=count('checkpoint-songs-catalog.json','songs_catalog_after'),n=count('checkpoint-songs.json','songs_after'),h=count('checkpoint-hymns.json','hymns_after');
-          console.log('D1_CHECKPOINT_SONGS_CATALOG_'+s);
-          console.log('D1_CHECKPOINT_SONGS_'+n);
-          console.log('D1_CHECKPOINT_HYMNS_'+h);
-          if(s<3886)throw new Error('The canonical songs table must contain at least 3886 records.');
-          if(n<3886)throw new Error('The internal sheet metadata index is incomplete.');
-          if(h!==1683)throw new Error('Expected 1683 source hymn metadata records; found '+h);
+          function count(file,key){
+            const root=JSON.parse(readFileSync(file,'utf8'));
+            const walk=x=>{
+              if(!x||typeof x!=='object')return null;
+              if(Array.isArray(x)){for(const y of x){const n=walk(y);if(n!==null)return n;}return null;}
+              for(const [k,v] of Object.entries(x)){
+                if(k===key||k==='count'||k==='total'){const n=Number(v);if(Number.isInteger(n))return n;}
+              }
+              for(const v of Object.values(x)){const n=walk(v);if(n!==null)return n;}
+              return null;
+            };
+            return walk(root);
+          }
+          const songs=count('checkpoint-songs.json','songs_after');
+          const hymns=count('checkpoint-hymns.json','hymns_after');
+          console.log('D1_CHECKPOINT_SONGS_'+songs);
+          console.log('D1_CHECKPOINT_HYMNS_'+hymns);
+          if(songs<3886)throw new Error('The original catalogue count decreased or its index is incomplete.');
+          if(hymns!==1683)throw new Error('Expected exactly 1,683 hymn metadata rows; found '+hymns+'.');
           JS
 
-      - name: Build and validate Cloudflare Worker output
+      - name: Deploy the existing Cloudflare Pages gateway
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PAGES_PROJECT_NAME: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
         run: |
-          npm run build
-          test -f dist/server/wrangler.json || { echo "::error::Cloudflare worker bundle missing."; exit 1; }
-          node --input-type=module <<'JS'
-          import {readFileSync} from 'node:fs';
-          const c=JSON.parse(readFileSync('dist/server/wrangler.json','utf8'));
-          if(!c.main||!c.d1_databases?.some(x=>x.binding==='DB'))throw new Error('Built worker config has no DB binding.');
-          console.log('WORKER_BUNDLE_CONFIG_VALIDATED');
-          JS
+          PROJECT="${PAGES_PROJECT_NAME:-gochopam}"
+          npx wrangler pages deploy ./public --project-name="$PROJECT" --config wrangler.toml
 
-      - name: Deploy built Cloudflare Worker
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx wrangler deploy --config dist/server/wrangler.json
-
-      - name: Smoke-test public Pages gateway
+      - name: Verify the public Pages gateway
         run: node scripts/verify-pages-production.mjs
 
-      - name: Upload baseline, backup and checkpoint proofs
+      - name: Upload D1 baseline, backup and checkpoint proof
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: goc-hop-am-production-d1-proof
           path: |
             baseline-songs.json
-            baseline-hymns.json
             backup-songs-schema.json
             backup-songs-rows.json
-            checkpoint-songs-catalog.json
             checkpoint-songs.json
             checkpoint-hymns.json
           retention-days: 30
