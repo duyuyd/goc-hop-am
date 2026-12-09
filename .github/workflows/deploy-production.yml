@@ -50,8 +50,8 @@ jobs:
 
       - name: Write temporary production Wrangler config
         env:
-          D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
-          D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
+          D1_DATABASE_NAME: ${{ secrets.D1_DATABASE_NAME }}
         run: |
           cat > wrangler.production.toml <<EOF
           name = "goc-hop-am-production"
@@ -69,22 +69,22 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
-          D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
+          D1_DATABASE_NAME: ${{ secrets.D1_DATABASE_NAME }}
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
         run: |
           npx wrangler d1 info "$D1_DATABASE_NAME" --config wrangler.production.toml
           echo "TARGET_D1_DATABASE_ID=$D1_DATABASE_ID"
 
       - name: Baseline — verify the canonical songs table before any write
         env:
-          D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
+          D1_DATABASE_NAME: ${{ secrets.D1_DATABASE_NAME }}
         run: |
           npx wrangler d1 execute "$D1_DATABASE_NAME" --remote --config wrangler.production.toml --command "SELECT COUNT(*) AS songs_before FROM songs;" --json | tee baseline-songs.json
           npx wrangler d1 execute "$D1_DATABASE_NAME" --remote --config wrangler.production.toml --command "SELECT COUNT(*) AS hymns_before FROM hymns;" --json | tee baseline-hymns.json
           node --input-type=module <<'JS'
           import {readFileSync} from 'node:fs';
           function count(file,key){const o=JSON.parse(readFileSync(file,'utf8'));const walk=x=>{if(!x||typeof x!=='object')return null;if(Array.isArray(x)){for(const y of x){const n=walk(y);if(n!==null)return n;}return null;}for(const [k,v] of Object.entries(x)){if(k===key||k==='count'||k==='total'){const n=Number(v);if(Number.isInteger(n))return n;}}for(const v of Object.values(x)){const n=walk(v);if(n!==null)return n;}return null;};return walk(o);}
-          const s=count('baseline-sheets.json','sheets_before'),h=count('baseline-hymns.json','hymns_before');
+          const s=count('baseline-songs.json','songs_before'),h=count('baseline-hymns.json','hymns_before');
           console.log('D1_BASELINE_SONGS_'+s);
           console.log('D1_BASELINE_HYMNS_'+h);
           if(s!==3886)throw new Error('Wrong DB or missing legacy table: expected 3886 sheets; got '+s+'. No schema or content writes will follow.');
@@ -93,7 +93,7 @@ jobs:
 
       - name: Back up live songs schema and rows
         env:
-          D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
+          D1_DATABASE_NAME: ${{ secrets.D1_DATABASE_NAME }}
         run: |
           npx wrangler d1 execute "$D1_DATABASE_NAME" --remote --config wrangler.production.toml --command "SELECT sql FROM sqlite_master WHERE type='table' AND name='songs';" --json > backup-songs-schema.json
           npx wrangler d1 execute "$D1_DATABASE_NAME" --remote --config wrangler.production.toml --command "SELECT * FROM songs;" --json > backup-songs-rows.json
@@ -102,7 +102,7 @@ jobs:
 
       - name: Apply only additive Drizzle migrations
         env:
-          D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
+          D1_DATABASE_NAME: ${{ secrets.D1_DATABASE_NAME }}
         run: npx wrangler d1 migrations apply "$D1_DATABASE_NAME" --remote --config wrangler.production.toml
 
       - name: Validate canonical 3,886-sheet catalogue file
@@ -117,21 +117,21 @@ jobs:
 
       - name: Import catalogue metadata using INSERT OR IGNORE
         env:
-          D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
+          D1_DATABASE_NAME: ${{ secrets.D1_DATABASE_NAME }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: node scripts/import-sheets-production.mjs
 
       - name: Import 1,683 metadata-only hymns using INSERT OR IGNORE
         env:
-          D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
+          D1_DATABASE_NAME: ${{ secrets.D1_DATABASE_NAME }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes tsx@4.20.6 scripts/bulk-import-thanh-ca.ts --input data/thanh-ca/real-hymns.json --db "$D1_DATABASE_NAME" --config wrangler.production.toml --insert-ignore --remote
 
       - name: Checkpoint — ensure current sheets stayed 3,886 and metadata tables are complete
         env:
-          D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
+          D1_DATABASE_NAME: ${{ secrets.D1_DATABASE_NAME }}
         run: |
           npx wrangler d1 execute "$D1_DATABASE_NAME" --remote --config wrangler.production.toml --command "SELECT COUNT(*) AS songs_catalog_after FROM songs;" --json | tee checkpoint-songs-catalog.json
           npx wrangler d1 execute "$D1_DATABASE_NAME" --remote --config wrangler.production.toml --command "SELECT COUNT(*) AS songs_after FROM songs;" --json | tee checkpoint-songs.json
@@ -139,7 +139,7 @@ jobs:
           node --input-type=module <<'JS'
           import {readFileSync} from 'node:fs';
           function count(file,key){const o=JSON.parse(readFileSync(file,'utf8'));const walk=x=>{if(!x||typeof x!=='object')return null;if(Array.isArray(x)){for(const y of x){const n=walk(y);if(n!==null)return n;}return null;}for(const [k,v] of Object.entries(x)){if(k===key||k==='count'||k==='total'){const n=Number(v);if(Number.isInteger(n))return n;}}for(const v of Object.values(x)){const n=walk(v);if(n!==null)return n;}return null;};return walk(o);}
-          const s=count('checkpoint-songs-catalog.json','sheets_after'),n=count('checkpoint-songs.json','songs_after'),h=count('checkpoint-hymns.json','hymns_after');
+          const s=count('checkpoint-songs-catalog.json','songs_catalog_after'),n=count('checkpoint-songs.json','songs_after'),h=count('checkpoint-hymns.json','hymns_after');
           console.log('D1_CHECKPOINT_SONGS_CATALOG_'+s);
           console.log('D1_CHECKPOINT_SONGS_'+n);
           console.log('D1_CHECKPOINT_HYMNS_'+h);
@@ -177,11 +177,11 @@ jobs:
         with:
           name: goc-hop-am-production-d1-proof
           path: |
-            baseline-sheets.json
+            baseline-songs.json
             baseline-hymns.json
-            backup-sheets-schema.json
-            backup-sheets-rows.json
-            checkpoint-sheets.json
+            backup-songs-schema.json
+            backup-songs-rows.json
+            checkpoint-songs-catalog.json
             checkpoint-songs.json
             checkpoint-hymns.json
           retention-days: 30
