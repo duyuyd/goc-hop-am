@@ -46,12 +46,21 @@ jobs:
           D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
           D1_DATABASE_NAME: ${{ secrets.D1_DATABASE_NAME }}
         run: |
-          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::CLOUDFLARE_API_TOKEN was not injected into the production job environment"; exit 1; }
-          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::CLOUDFLARE_ACCOUNT_ID was not injected into the production job environment"; exit 1; }
-          test -n "$D1_DATABASE_ID" || { echo "::error::D1_DATABASE_ID was not injected into the production job environment"; exit 1; }
-          test -n "$D1_DATABASE_NAME" || { echo "::error::D1_DATABASE_NAME was not injected into the production job environment"; exit 1; }
-          echo "CLOUDFLARE_CREDENTIALS_PRESENT=1"
-          echo "TARGET_D1_NAME=$D1_DATABASE_NAME"
+          node --input-type=module <<'JS'
+          const keys = ['CLOUDFLARE_API_TOKEN','CLOUDFLARE_ACCOUNT_ID','D1_DATABASE_ID','D1_DATABASE_NAME'];
+          for (const key of keys) {
+            const value = process.env[key] || '';
+            if (!value) {
+              console.error('::error::' + key + ' is empty in this GitHub Actions context.');
+              process.exitCode = 1;
+            } else {
+              console.log(key + '_PRESENT');
+            }
+          }
+          if (process.exitCode) process.exit(process.exitCode);
+          console.log('CLOUDFLARE_CREDENTIALS_PRESENT=1');
+          console.log('TARGET_D1_NAME=' + process.env.D1_DATABASE_NAME);
+          JS
 
       - name: Write temporary Wrangler config for the existing backend D1
         env:
