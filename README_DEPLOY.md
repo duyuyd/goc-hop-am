@@ -2,27 +2,27 @@
 
 Workflow: [Deploy Production](.github/workflows/deploy-production.yml)
 
-## Required GitHub Actions Secrets
+## GitHub Actions Secrets
 
 Open **Settings → Secrets and variables → Actions → Secrets** and add:
 
-- `CLOUDFLARE_API_TOKEN`: Cloudflare API token with D1 Edit and Workers Scripts Edit permissions for the account.
+- `CLOUDFLARE_API_TOKEN`: Cloudflare API token with the D1 Edit and Workers Scripts Edit permissions required by this deployment.
 - `CLOUDFLARE_ACCOUNT_ID`: Cloudflare account ID.
-- `D1_DATABASE_ID`: exact ID of the production D1 database to use.
+- `D1_DATABASE_ID`: exact database ID copied from the target D1 database in Cloudflare Dashboard.
 - `D1_DATABASE_NAME`: exact name of that same D1 database.
 
-Do not paste API tokens into the repository, workflow logs, artifacts, or chat. The workflow uses `secrets.D1_DATABASE_ID` and `secrets.D1_DATABASE_NAME`.
+The workflow reads `D1_DATABASE_ID` and `D1_DATABASE_NAME` from `secrets.*`, not Actions Variables. Never commit or paste the API token into files, logs, or chat.
 
-## What the workflow does
+## Workflow
 
-On every push to `main`, it installs locked dependencies, validates the D1 secrets, creates a temporary Wrangler configuration using the supplied D1 ID/name, checks the target database, runs baseline counts, backs up the current `songs` table, applies additive migrations, imports the existing 3,886-entry catalogue with `INSERT OR IGNORE`, imports 1,683 metadata-only hymns with `INSERT OR IGNORE`, verifies remote counts, builds and deploys the Cloudflare Worker, then smoke-tests the Pages gateway.
+A push to `main` starts this workflow. A manual run requires `confirm_production=DEPLOY`.
 
-The sheet catalogue import is stored in the existing `songs` table. The hymn metadata import is stored in `hymns`. The workflow logs separate SQL COUNT results for both tables. It does not expect a table named `sheets`.
+The job writes a temporary Wrangler config with the provided D1 name and ID, checks the database, captures baseline counts and backup files, applies the additive Drizzle migrations, imports the catalogue JSON to `songs` using `INSERT OR IGNORE`, imports the 1,683 metadata-only hymn records to `hymns` using `INSERT OR IGNORE`, verifies both counts against remote D1, builds the Vinext Worker output and deploys it. The final smoke test checks the public Pages gateway.
 
-This repository builds a Vinext Cloudflare Worker (`dist/server/wrangler.json`); it does not produce a static `./out` directory. The deployment step therefore deploys the Worker and retains the public Pages gateway smoke test.
+The verified table names in this repository are:
+- Sheet/song catalogue: `songs` (not `sheets`).
+- Catholic hymn metadata: `hymns`.
 
-## Run
+Expected post-import counts: `songs >= 3886` and `hymns = 1683`. The hymn data is source-attributed metadata only; it does not copy lyrics, chords, scores, PDFs, or recordings.
 
-A push to `main` starts the workflow. Manual dispatch requires the exact input `DEPLOY`. Configure the GitHub Environment named `production` and its approval rules if required.
-
-The workflow's proof artifact contains baseline, backup and post-import remote count JSON outputs. The expected values are at least 3,886 rows in `songs` and exactly 1,683 source metadata rows in `hymns`. The 1,683 rows are metadata references only; no lyrics, chords, PDF files or recordings are copied.
+The repository build emits a Cloudflare Worker bundle at `dist/server/wrangler.json`; it does not emit a static `./out` directory. The workflow therefore uses the Worker deployment command followed by the Pages gateway smoke test.
