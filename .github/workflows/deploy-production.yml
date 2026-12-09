@@ -1,0 +1,166 @@
+name: Deploy Production — protected D1 and Cloudflare Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: Type DEPLOY to authorize the production migration and deployment
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: goc-hop-am-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'push' || inputs.confirm_production == 'DEPLOY'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Validate Cloudflare credentials and configured D1 identity
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
+          D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
+          PAGES_PROJECT_NAME: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+          test -n "$D1_DATABASE_ID" || { echo "::error::Missing production D1_DATABASE_ID; configure it from the existing Pages DB binding after verifying the target."; exit 1; }
+          test -n "$D1_DATABASE_NAME" || { echo "::error::Missing production D1_DATABASE_NAME."; exit 1; }
+          test -n "$PAGES_PROJECT_NAME" || { echo "::error::Missing CLOUDFLARE_PAGES_PROJECT."; exit 1; }
+          echo "CLOUDFLARE_CREDENTIALS_PRESENT=1"
+          echo "PRODUCTION_D1_NAME=$D1_DATABASE_NAME"
+          echo "PAGES_PROJECT=$PAGES_PROJECT_NAME"
+
+      - name: Inspect and bind configured production D1 (never create a replacement)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
+          D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
+        run: |
+          cat > wrangler.production.toml <<EOF
+          name = "goc-hop-am-production-deploy"
+          compatibility_date = "2026-12-09"
+          [[d1_databases]]
+          binding = "DB"
+          database_name = "$D1_DATABASE_NAME"
+          database_id = "$D1_DATABASE_ID"
+          EOF
+          npx wrangler d1 info "$D1_DATABASE_NAME" --config wrangler.production.toml
+
+      - name: Production baseline — sheets and existing hymn rows
+        env:
+          D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
+        run: |
+          npx wrangler d1 execute "$D1_DATABASE_NAME" --remote --config wrangler.production.toml --command "SELECT COUNT(*) AS sheets_before FROM sheets;" --json | tee baseline-sheets.json
+          npx wrangler d1 execute "$D1_DATABASE_NAME" --remote --config wrangler.production.toml --command "SELECT COUNT(*) AS hymns_before FROM hymns;" --json | tee baseline-hymns.json
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          const count=(file)=>{const v=JSON.parse(readFileSync(file,'utf8'));const walk=x=>{if(!x||typeof x!=='object')return null;if(Array.isArray(x)){for(const y of x){const n=walk(y);if(n!==null)return n;}return null;}for(const [k,y] of Object.entries(x)){if(/_before$|^count$/i.test(k)&&Number.isFinite(Number(y)))return Number(y);}for(const y of Object.values(x)){const n=walk(y);if(n!==null)return n;}return null;};return walk(v);};
+          const sheets=count('baseline-sheets.json'), hymns=count('baseline-hymns.json');
+          if(sheets!==3886) throw new Error('PRODUCTION BASELINE FAILED: expected 3886 existing sheets, found '+sheets+'. No migration/import/deploy will run.');
+          if(hymns===null) throw new Error('Cannot parse current hymn count.');
+          console.log('PRODUCTION_BASELINE_SHEETS_'+sheets);
+          console.log('PRODUCTION_BASELINE_HYMNS_'+hymns);
+          JS
+
+      - name: Back up existing sheet rows before migration
+        env:
+          D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
+        run: |
+          npx wrangler d1 execute "$D1_DATABASE_NAME" --remote --config wrangler.production.toml --command "SELECT sql FROM sqlite_master WHERE type='table' AND name='sheets';" --json > sheets-schema-backup.json
+          npx wrangler d1 execute "$D1_DATABASE_NAME" --remote --config wrangler.production.toml --command "SELECT * FROM sheets;" --json > sheets-rows-backup.json
+          test -s sheets-schema-backup.json && test -s sheets-rows-backup.json
+
+      - name: Apply additive D1 migrations to the existing production database
+        env:
+          D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
+        run: npx wrangler d1 migrations apply "$D1_DATABASE_NAME" --remote --config wrangler.production.toml
+
+      - name: Verify existing sheet catalogue source artifact is present
+        run: |
+          node --input-type=module <<'JS'
+          import {existsSync,readFileSync} from 'node:fs';
+          const candidates=['data/sheets.json','data/catalog.json','public/catalog.json','public/data/catalog.json','data/songs.json'];
+          const found=candidates.filter(existsSync);
+          if(!found.length) throw new Error('No canonical 3,886-sheet export exists in the repository. Refusing to synthesize or fabricate sheet rows.');
+          let valid=false;
+          for(const path of found){try{const value=JSON.parse(readFileSync(path,'utf8'));const rows=Array.isArray(value)?value:(value.items||value.sheets||value.songs);if(Array.isArray(rows)&&rows.length===3886){console.log('SHEET_SOURCE_FILE='+path);console.log('SHEET_SOURCE_ROWS='+rows.length);valid=true;break;}}catch{}}
+          if(!valid) throw new Error('No candidate sheet JSON has exactly 3,886 rows.');
+          JS
+
+      - name: Import canonical existing sheets idempotently
+        env:
+          D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
+        run: node scripts/import-sheets-production.mjs --config wrangler.production.toml --db "$D1_DATABASE_NAME"
+
+      - name: Import 1,683 metadata-only Catholic hymn rows idempotently
+        env:
+          D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
+        run: |
+          npx --yes tsx@4.20.6 scripts/bulk-import-thanh-ca.ts --input data/thanh-ca/real-hymns.json --db "$D1_DATABASE_NAME" --config wrangler.production.toml --insert-ignore
+          
+      - name: Production checkpoint — preserve 3,886 sheets and 1,683 hymns
+        env:
+          D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
+        run: |
+          npx wrangler d1 execute "$D1_DATABASE_NAME" --remote --config wrangler.production.toml --command "SELECT COUNT(*) AS sheets_after FROM sheets;" --json | tee checkpoint-sheets.json
+          npx wrangler d1 execute "$D1_DATABASE_NAME" --remote --config wrangler.production.toml --command "SELECT COUNT(*) AS hymns_after FROM hymns;" --json | tee checkpoint-hymns.json
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          const count=(file,suffix)=>{const v=JSON.parse(readFileSync(file,'utf8'));const walk=x=>{if(!x||typeof x!=='object')return null;if(Array.isArray(x)){for(const y of x){const n=walk(y);if(n!==null)return n;}return null;}for(const [k,y] of Object.entries(x)){if(k.endsWith(suffix)&&Number.isFinite(Number(y)))return Number(y);}for(const y of Object.values(x)){const n=walk(y);if(n!==null)return n;}return null;};return walk(v);};
+          const sheets=count('checkpoint-sheets.json','sheets_after'), hymns=count('checkpoint-hymns.json','hymns_after');
+          console.log('PRODUCTION_CHECKPOINT_SHEETS_'+sheets);
+          console.log('PRODUCTION_CHECKPOINT_HYMNS_'+hymns);
+          if(sheets!==3886) throw new Error('Existing sheet count changed from the required 3886.');
+          if(hymns!==1683) throw new Error('Hymn catalog count is not exactly 1683.');
+          JS
+
+      - name: Build Cloudflare production output
+        run: npm run build
+
+      - name: Deploy Pages production
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PAGES_PROJECT_NAME: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+        run: |
+          test -d out || { echo "::error::Build output ./out missing. Deploy is blocked rather than uploading an unknown directory."; exit 1; }
+          npx wrangler pages deploy ./out --project-name="$PAGES_PROJECT_NAME"
+
+      - name: Upload production logs and D1 backup proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-deploy-d1-checkpoints
+          path: |
+            baseline-sheets.json
+            baseline-hymns.json
+            sheets-schema-backup.json
+            sheets-rows-backup.json
+            checkpoint-sheets.json
+            checkpoint-hymns.json
+          retention-days: 30
+          if-no-files-found: warn
