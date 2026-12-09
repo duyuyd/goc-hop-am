@@ -35,5 +35,7 @@ jobs:
           node --check public/mobile/piano/midi.mjs
       - name: Run all existing web and mobile unit tests
         run: node --test tests/*.test.mjs
+      - name: Test Catholic hymn search, detail and genre routing
+        run: node --test tests/catholic-hymn-taxonomy.test.mjs tests/thanh-ca-source.test.mjs tests/thanh-ca-genre-routing.test.mjs tests/thanh-ca-api.test.mjs
       - name: Check TypeScript
         run: ./node_modules/.bin/tsc --noEmit

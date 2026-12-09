@@ -56,7 +56,7 @@ test("Pages gateway uses the fixed Sites origin for root requests too", async ()
     });
   };
   try {
-    const response = await worker.fetch(new Request("https://gochopam.pages.dev/"));
+    const response = await onRequest({request:new Request("https://gochopam.pages.dev/")});
     assert.equal(seenUrl, "https://goc-hop-am.onwardcrust.chatgpt.site/");
     assert.equal(response.status, 200);
     assert.match(await response.text(), /Góc Hợp Âm/);

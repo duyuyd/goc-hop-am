@@ -1,0 +1,116 @@
+name: Thánh ca — real metadata bulk import proof
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/api/hymns/**'
+      - 'db/schema.ts'
+      - 'drizzle/**'
+      - 'lib/thanh-ca-*.mjs'
+      - 'scripts/fetch-real-hymns.ts'
+      - 'scripts/bulk-import-thanh-ca.ts'
+      - 'wrangler.bulk-import.toml'
+      - '.github/workflows/bulk-import.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: thanh-ca-real-ingest-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  real-data-proof:
+    name: Validate real source snapshot, import into isolated D1 Local, prove COUNT
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install locked project dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Test real-source parser and Vietnamese search normalization
+        run: node --test tests/catholic-hymn-taxonomy.test.mjs tests/thanh-ca-source.test.mjs
+
+      - name: Apply migrations to isolated D1 Local only
+        run: npx wrangler d1 migrations apply thanh-ca-test --local --config wrangler.bulk-import.toml
+
+      - name: Validate complete real metadata snapshot
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          const source = JSON.parse(readFileSync('data/thanh-ca/real-hymns.json', 'utf8'));
+          if (source.source?.url !== 'https://cms.vulehuan.com/vi/tai-nguyen/thanh-ca') throw new Error('Unexpected source URL');
+          if (source.source?.sourceReportedTotal !== 1683 || source.uniqueItemCount !== 1683 || source.items?.length !== 1683) {
+            throw new Error('Incomplete source snapshot: reported=' + source.source?.sourceReportedTotal + ', actual=' + source.items?.length);
+          }
+          const urls = new Set();
+          for (const item of source.items) {
+            if (!item.title || typeof item.author !== 'string' || !item.sourceId ||
+                !item.sourceUrl?.startsWith('https://cms.vulehuan.com/vi/tai-nguyen/thanh-ca/')) {
+              throw new Error('Invalid source metadata record: ' + JSON.stringify(item));
+            }
+            if (urls.has(item.sourceUrl)) throw new Error('Duplicate canonical source URL: ' + item.sourceUrl);
+            urls.add(item.sourceUrl);
+            if (item.lyrics || item.chords || item.pdfUrl || item.youtubeUrl) {
+              throw new Error('Metadata-only import must not copy protected content or media');
+            }
+          }
+          console.log('SOURCE_SNAPSHOT_VERIFIED_' + source.items.length);
+          console.log('SOURCE_PAGES_VERIFIED_' + source.pageCount);
+          JS
+
+      - name: Bulk upsert metadata into D1 Local
+        run: npx --yes tsx@4.20.6 scripts/bulk-import-thanh-ca.ts --input data/thanh-ca/real-hymns.json --db thanh-ca-test --config wrangler.bulk-import.toml --proof data/thanh-ca/import-proof.txt
+
+      - name: Independent SQL count proof
+        run: |
+          npx wrangler d1 execute thanh-ca-test --local --config wrangler.bulk-import.toml --command "SELECT COUNT(*) AS total FROM hymns;" --json | tee data/thanh-ca/d1-count.json
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          const raw = readFileSync('data/thanh-ca/d1-count.json', 'utf8');
+          const parsed = JSON.parse(raw);
+          const visit = (value) => {
+            if (!value || typeof value !== 'object') return null;
+            if (Array.isArray(value)) {
+              for (const item of value) { const n = visit(item); if (n !== null) return n; }
+              return null;
+            }
+            for (const [key, v] of Object.entries(value)) {
+              if (['total', 'count', 'COUNT(*)'].includes(key)) {
+                const n = Number(v);
+                if (Number.isFinite(n)) return n;
+              }
+            }
+            for (const v of Object.values(value)) { const n = visit(v); if (n !== null) return n; }
+            return null;
+          };
+          const total = visit(parsed);
+          if (total === null || total <= 0) {
+            console.error('D1_COUNT_PROOF_FAILED', raw);
+            process.exit(1);
+          }
+          console.log('SQL_SELECT_COUNT_FROM_HYMNS_' + total);
+          JS
+
+      - name: Upload raw real metadata and SQL proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: thanh-ca-real-source-data
+          path: |
+            data/thanh-ca/real-hymns.json
+            data/thanh-ca/import-proof.txt
+            data/thanh-ca/d1-count.json
+          retention-days: 30
+          if-no-files-found: warn

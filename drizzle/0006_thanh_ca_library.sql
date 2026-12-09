@@ -1,0 +1,1 @@
+-- Deprecated duplicate of 0007_hymn_library_metadata.sql. Existing DBs that already applied 0006 will skip it; fresh DBs apply the canonical 0007 migration exactly once.

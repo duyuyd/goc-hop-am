@@ -9,7 +9,7 @@ export const GENRES = [
  {id:8,name:'Nhạc Quốc tế',slug:'nhac-quoc-te',icon:'🌐'},
  {id:9,name:'Nhạc Học trò',slug:'nhac-hoc-tro',icon:'🎓'},
  {id:10,name:'Nhạc Thiếu nhi',slug:'nhac-thieu-nhi',icon:'🧸'},
- {id:11,name:'Nhạc Thánh ca',slug:'nhac-thanh-ca',icon:'✨'},
+ {id:11,name:'Nhạc Thánh ca',slug:'nhac-thanh-ca',icon:'✨',href:'/thanh-ca'},
  {id:12,name:'Nhạc Phật giáo',slug:'nhac-phat-giao',icon:'☸️'},
  {id:13,name:'Nhạc Chế - Vui',slug:'nhac-che-vui',icon:'😄'}
 ];
@@ -37,7 +37,11 @@ export function musicDirectory(params, genres = GENRES) {
       const id = params.get('genre');
       const genre = genres.find(entry => String(entry.id) === id);
       if (id && !genre) throw new Error('invalid_genre');
-      url.pathname = genre ? '/sheet/category/' + genre.id + '/' + genre.slug : '/sheet';
+      if (genre?.href) {
+        url.pathname = genre.href;
+      } else {
+        url.pathname = genre ? '/sheet/category/' + genre.id + '/' + genre.slug : '/sheet';
+      }
     }
   } else if (view === 'rhythm') {
     const id = Number(params.get('rhythm') || 1);
@@ -53,7 +57,8 @@ export function musicDirectory(params, genres = GENRES) {
     throw new Error('invalid_view');
   }
   const sheetList = url.pathname.startsWith('/sheet');
+  const hymnList = url.pathname === '/thanh-ca';
   if (page) url.searchParams.set('page', String(sheetList ? page + 1 : page));
-  return {view, page, url, sheetList};
+  return {view, page, url, sheetList, hymnList};
 }
 
