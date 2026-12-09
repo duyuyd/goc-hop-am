@@ -22,7 +22,6 @@ jobs:
     if: github.event_name == 'push' || inputs.confirm_production == 'DEPLOY'
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    environment: production
     steps:
       - uses: actions/checkout@v4
         with:
