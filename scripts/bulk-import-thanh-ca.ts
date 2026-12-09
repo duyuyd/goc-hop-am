@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { normalizeVietnamese } from '../lib/thanh-ca-normalize.mjs';
@@ -42,9 +43,10 @@ function stableSlug(item: SourceItem): string {
     '-' + sha(item.sourceUrl).slice(0, 10);
 }
 const insertMode = process.argv.includes('--insert-ignore') ? 'ignore' : 'upsert';
+const useRemote = process.argv.includes('--remote');
 
 function d1(args: string[]): string {
-  const result = spawnSync('npx', ['wrangler', 'd1', 'execute', database, '--local', '--config', config, ...args], {
+  const result = spawnSync('npx', ['wrangler', 'd1', 'execute', database, ...(useRemote ? ['--remote'] : ['--local']), '--config', config, ...args], {
     encoding: 'utf8',
     maxBuffer: 16 * 1024 * 1024,
     env: process.env,
@@ -86,6 +88,9 @@ const config = resolve(arg('config', 'wrangler.bulk-import.toml'));
 const content = JSON.parse(await readFile(input, 'utf8')) as SourceFile;
 if (!Array.isArray(content.items) || content.items.length === 0) {
   throw new Error('File dữ liệu nguồn không có bài thánh ca thực để nhập.');
+}
+if (content.items.length !== content.source?.sourceReportedTotal || content.uniqueItemCount !== content.items.length) {
+  throw new Error('Snapshot total does not match its declared source count; refusing import.');
 }
 if (!content.source?.url || !content.source.url.startsWith('https://cms.vulehuan.com/')) {
   throw new Error('Nguồn metadata không nằm trong allowlist đã kiểm chứng.');
