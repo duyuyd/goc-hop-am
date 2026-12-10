@@ -1,14 +1,11 @@
 // Verify that the public Pages hostname is a gateway to the live Sites application.
 const origin = new URL(process.env.GOCHOPAM_ORIGIN || "https://gochopam.pages.dev").origin;
-const version = process.env.GITHUB_SHA || "production";
-
 async function fetchPublic(path) {
   const url = new URL(path, origin);
-  url.searchParams.set("__verify", version);
   return fetch(url, {
     headers: {
       Accept: "text/html,application/json,text/plain,*/*",
-      "Cache-Control": "no-cache",
+      "Cache-Control": "no-cache, no-store",
     },
     signal: AbortSignal.timeout(20000),
   });
