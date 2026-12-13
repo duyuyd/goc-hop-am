@@ -48,6 +48,8 @@ export async function onRequest({request}) {
   }
 
   responseHeaders.set("x-goc-hop-am-proxy", "sites");
+  responseHeaders.set("x-goc-hop-am-public-host", incoming.host);
+  responseHeaders.set("x-goc-hop-am-public-proto", incoming.protocol.slice(0, -1));
   return new Response(upstream.body, {
     status: upstream.status,
     statusText: upstream.statusText,
