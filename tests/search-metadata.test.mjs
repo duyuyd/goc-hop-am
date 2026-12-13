@@ -6,7 +6,7 @@ import {publicPages,publicSeo,sitemap,verificationToken} from '../lib/search-met
 const runtime=testRuntime({ADMIN_USERNAME:'admin',ADMIN_PASSWORD_HASH:await hashPassword('Test-only-owner-123456')});
 const accounts=await import('../lib/accounts.ts'),store=await import('../lib/store.ts');
 const home=await import('../app/route.ts');
-const post=(data,cookie='')=>new Request('https://music.test/api/commerce',{method:'POST',headers:{Origin:'https://music.test','Content-Type':'application/json',Cookie:cookie},body:JSON.stringify(data)});
+const post=(data,cookie='')=>new Request('https://music.test/api/commerce',{method:'POST',headers:{Host:'music.test','x-forwarded-host':'music.test','x-forwarded-proto':'https',Origin:'https://music.test','Content-Type':'application/json',Cookie:cookie},body:JSON.stringify(data)});
 const read=(path,cookie='')=>new Request('https://music.test'+path,{headers:{Cookie:cookie}});
 const owner=await accounts.authAction(post({action:'login',username:'admin',password:'Test-only-owner-123456'}));
 const ownerCookie=owner.headers.get('set-cookie').split(';')[0];
