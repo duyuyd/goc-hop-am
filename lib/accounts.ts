@@ -8,7 +8,25 @@ const settingsDefaults={title:'Góc Hợp Âm',tagline:'Âm nhạc có chỗ cho
 export function db(){if(!env.DB)throw new AppError(503,'Hệ thống tài khoản đang được khởi tạo. Vui lòng thử lại sau.');return env.DB}
 export function json(value:unknown,status=200,headers:Record<string,string>={}){return Response.json(value,{status,headers:{...protectionHeaders,'Cache-Control':'no-store','X-Robots-Tag':'noindex',...headers}})}
 export function failure(error:unknown){if(error instanceof AppError)return json({error:error.message},error.status);console.error('account operation failed',error instanceof Error?error.name:'error');return json({error:'Chưa thực hiện được yêu cầu. Vui lòng thử lại.'},500)}
-export function requireOrigin(request:Request){if(request.headers.get('origin')!==new URL(request.url).origin)throw new AppError(403,'Yêu cầu không hợp lệ. Hãy tải lại trang.');}
+export function requireOrigin(request:Request){
+ const origin=request.headers.get('origin');
+ if(!origin)throw new AppError(403,'Yêu cầu không hợp lệ. Hãy tải lại trang.');
+ let parsed:URL;
+ try{parsed=new URL(origin)}catch{throw new AppError(403,'Yêu cầu không hợp lệ. Hãy tải lại trang.')}
+ if(parsed.protocol!=='https:'&&parsed.hostname!=='localhost'&&parsed.hostname!=='127.0.0.1')throw new AppError(403,'Yêu cầu không hợp lệ. Hãy tải lại trang.');
+ // Cloudflare Pages gateway forwards requests to the private Sites backend.
+ // Trust the forwarded public host only when the edge explicitly marks this request.
+ const headers=request.headers;
+ const proxied=headers.get('x-goc-hop-am-proxy')==='sites';
+ const forwardedHost=headers.get('x-forwarded-host');
+ const forwardedProto=headers.get('x-forwarded-proto');
+ const directHost=headers.get('host');
+ const directProtocol=new URL(request.url).protocol;
+ const allowedOrigins=new Set<string>();
+ if(directHost)allowedOrigins.add(directProtocol+'//'+directHost);
+ if(proxied&&forwardedHost&&forwardedProto==='https')allowedOrigins.add('https://'+forwardedHost);
+ if(!allowedOrigins.has(parsed.origin))throw new AppError(403,'Yêu cầu không hợp lệ. Hãy tải lại trang.');
+}
 export async function body(request:Request){requireOrigin(request);if(!(request.headers.get('content-type')||'').includes('application/json'))throw new AppError(415,'Định dạng không hợp lệ.');let data;try{data=JSON.parse(new TextDecoder().decode(await boundedBytes(request,100000)))}catch(e){if(e instanceof Error&&e.message==='body_too_large')throw new AppError(413,'Nội dung quá lớn.');throw new AppError(400,'Nội dung không hợp lệ.')}if(!data||typeof data!=='object'||Array.isArray(data))throw new AppError(400,'Nội dung không hợp lệ.');return data as Record<string,unknown>}
 const str=(v:unknown)=>typeof v==='string'?v.trim():'';
 export function cookieToken(request:Request){return request.headers.get('cookie')?.match(/(?:^|;\s*)goc_session=([a-f0-9]{64})(?:;|$)/)?.[1]||null}
