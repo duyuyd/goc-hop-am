@@ -1,0 +1,45 @@
+name: Deploy authentication fix — Cloudflare Pages gateway
+on:
+  push:
+    branches: [main]
+    paths:
+      - "functions/_middleware.js"
+      - "lib/accounts.ts"
+      - "tests/accounts.test.mjs"
+      - "tests/search-metadata.test.mjs"
+      - "tests/store.test.mjs"
+      - ".github/workflows/deploy-auth-pages.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: goc-hop-am-auth-pages
+  cancel-in-progress: false
+jobs:
+  deploy-pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Test authentication, role and CSRF behavior
+        run: node --test tests/accounts.test.mjs tests/search-metadata.test.mjs tests/store.test.mjs
+      - name: Deploy existing Pages gateway only
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PAGES_PROJECT_NAME: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::CLOUDFLARE_API_TOKEN is unavailable to Actions."; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::CLOUDFLARE_ACCOUNT_ID is unavailable to Actions."; exit 1; }
+          PROJECT="${PAGES_PROJECT_NAME:-gochopam}"
+          npx wrangler pages deploy ./public --project-name="$PROJECT" --config wrangler.toml
+      - name: Verify public gateway
+        run: node scripts/verify-pages-production.mjs
