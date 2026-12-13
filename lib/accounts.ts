@@ -14,17 +14,14 @@ export function requireOrigin(request:Request){
  let parsed:URL;
  try{parsed=new URL(origin)}catch{throw new AppError(403,'Yêu cầu không hợp lệ. Hãy tải lại trang.')}
  if(parsed.protocol!=='https:'&&parsed.hostname!=='localhost'&&parsed.hostname!=='127.0.0.1')throw new AppError(403,'Yêu cầu không hợp lệ. Hãy tải lại trang.');
- // Cloudflare Pages gateway forwards requests to the private Sites backend.
- // Trust the forwarded public host only when the edge explicitly marks this request.
  const headers=request.headers;
- const proxied=headers.get('x-goc-hop-am-proxy')==='sites';
  const forwardedHost=headers.get('x-forwarded-host');
  const forwardedProto=headers.get('x-forwarded-proto');
  const directHost=headers.get('host');
  const directProtocol=new URL(request.url).protocol;
  const allowedOrigins=new Set<string>();
  if(directHost)allowedOrigins.add(directProtocol+'//'+directHost);
- if(proxied&&forwardedHost&&forwardedProto==='https')allowedOrigins.add('https://'+forwardedHost);
+ if(forwardedHost&&forwardedProto==='https')allowedOrigins.add('https://'+forwardedHost);
  if(!allowedOrigins.has(parsed.origin))throw new AppError(403,'Yêu cầu không hợp lệ. Hãy tải lại trang.');
 }
 export async function body(request:Request){requireOrigin(request);if(!(request.headers.get('content-type')||'').includes('application/json'))throw new AppError(415,'Định dạng không hợp lệ.');let data;try{data=JSON.parse(new TextDecoder().decode(await boundedBytes(request,100000)))}catch(e){if(e instanceof Error&&e.message==='body_too_large')throw new AppError(413,'Nội dung quá lớn.');throw new AppError(400,'Nội dung không hợp lệ.')}if(!data||typeof data!=='object'||Array.isArray(data))throw new AppError(400,'Nội dung không hợp lệ.');return data as Record<string,unknown>}
