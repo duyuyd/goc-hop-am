@@ -3,7 +3,7 @@ import {testRuntime} from './helpers/runtime.mjs';
 import {hashPassword} from '../lib/passwords.mjs';
 const runtime=testRuntime({ADMIN_USERNAME:'admin',ADMIN_PASSWORD_HASH:await hashPassword('Test-only-owner-123456')});
 const a=await import('../lib/accounts.ts'),s=await import('../lib/store.ts');
-function req(data,cookie='',origin='https://music.test'){return new Request('https://music.test/api/store',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...(cookie?{Cookie:cookie}:{})},body:JSON.stringify(data)})}
+function req(data,cookie='',origin='https://music.test'){return new Request('https://music.test/api/store',{method:'POST',headers:{Host:'music.test','x-forwarded-host':'music.test','x-forwarded-proto':'https',Origin:origin,'Content-Type':'application/json',...(cookie?{Cookie:cookie}:{})},body:JSON.stringify(data)})}
 const memberResponse=await a.authAction(req({action:'register',username:'buyer',name:'Người thử',password:'Test-only-buyer-12345'})),memberCookie=memberResponse.headers.get('set-cookie').split(';')[0];
 const otherResponse=await a.authAction(req({action:'register',username:'otherbuyer',name:'Người khác',password:'Test-only-other-12345'})),otherCookie=otherResponse.headers.get('set-cookie').split(';')[0];
 const adminResponse=await a.authAction(req({action:'login',username:'admin',password:'Test-only-owner-123456'})),adminCookie=adminResponse.headers.get('set-cookie').split(';')[0];
