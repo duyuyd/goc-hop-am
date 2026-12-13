@@ -10,6 +10,7 @@ export async function onRequest({request}) {
   requestHeaders.delete("host");
   requestHeaders.set("x-forwarded-host", incoming.host);
   requestHeaders.set("x-forwarded-proto", incoming.protocol.slice(0, -1));
+  requestHeaders.set("x-goc-hop-am-proxy", "sites");
 
   const forwarded = new Request(initial, {
     headers: requestHeaders,
