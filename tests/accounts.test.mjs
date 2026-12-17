@@ -7,6 +7,10 @@ import {hashPassword} from '../lib/passwords.mjs';
 const {testRuntime}=await import('./helpers/runtime.mjs');
 const {sql}=testRuntime({ADMIN_USERNAME:'admin',ADMIN_PASSWORD_HASH:await hashPassword('Test-only-admin-567890')});
 const a=await import('../lib/accounts.ts');
+const pagesProxyHeaders={Origin:'https://gochopam.pages.dev',Host:'internal.pages-worker', 'x-forwarded-host':'gochopam.pages.dev, internal.pages-worker','x-forwarded-proto':'https, http'};
+a.requireOrigin(new Request('http://internal.pages-worker/api/auth',{headers:pagesProxyHeaders}));
+assert.throws(()=>a.requireOrigin(new Request('http://internal.pages-worker/api/auth',{headers:{...pagesProxyHeaders,Origin:'https://attacker.example'}})),e=>e.status===403);
+assert.throws(()=>a.requireOrigin(new Request('http://internal.pages-worker/api/auth',{headers:{...pagesProxyHeaders,'x-forwarded-proto':'http'}})),e=>e.status===403);
 function req(data,cookie='',origin='https://app.test'){return new Request('https://app.test/api/auth',{method:'POST',headers:{'Content-Type':'application/json',Host:'app.test',Origin:origin,'x-forwarded-host':'app.test','x-forwarded-proto':'https',...(cookie?{Cookie:cookie}:{})},body:JSON.stringify(data)})}
 const memberResponse=await a.authAction(req({action:'register',username:'qa_member',name:'Thành viên kiểm thử',password:'Test-only-member-12345',role:'admin'}));
 assert.equal(memberResponse.status,200);const member=(await memberResponse.json()).user;assert.equal(member.role,'member');assert.ok(!('password_hash' in member));const memberCookie=memberResponse.headers.get('set-cookie').split(';')[0];assert.match(memberResponse.headers.get('set-cookie'),/HttpOnly.*SameSite=Lax.*Secure/);

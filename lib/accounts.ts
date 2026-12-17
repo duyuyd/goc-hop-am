@@ -15,14 +15,17 @@ export function requireOrigin(request:Request){
  try{parsed=new URL(origin)}catch{throw new AppError(403,'Yêu cầu không hợp lệ. Hãy tải lại trang.')}
  if(parsed.protocol!=='https:'&&parsed.hostname!=='localhost'&&parsed.hostname!=='127.0.0.1')throw new AppError(403,'Yêu cầu không hợp lệ. Hãy tải lại trang.');
  const headers=request.headers;
- const forwardedHost=headers.get('x-forwarded-host');
- const forwardedProto=headers.get('x-forwarded-proto');
- const directHost=headers.get('host');
+ const firstHeaderValue=(value:string|null)=>value?.split(',')[0]?.trim()||'';
+ const forwardedHost=firstHeaderValue(headers.get('x-forwarded-host')).toLowerCase();
+ const forwardedProto=firstHeaderValue(headers.get('x-forwarded-proto')).toLowerCase();
+ const directHost=firstHeaderValue(headers.get('host')).toLowerCase();
  const directProtocol=new URL(request.url).protocol;
+ const requestUrl=new URL(request.url);
  const allowedOrigins=new Set<string>();
- if(directHost)allowedOrigins.add(directProtocol+'//'+directHost);
+ if(directHost&&directProtocol==='https:')allowedOrigins.add('https://'+directHost);
+ if(requestUrl.protocol==='https:')allowedOrigins.add(requestUrl.origin);
  if(forwardedHost&&forwardedProto==='https')allowedOrigins.add('https://'+forwardedHost);
- if(!allowedOrigins.has(parsed.origin))throw new AppError(403,'Yêu cầu không hợp lệ. Hãy tải lại trang.');
+ if(!allowedOrigins.has(parsed.origin.toLowerCase()))throw new AppError(403,'Yêu cầu không hợp lệ. Hãy tải lại trang.');
 }
 export async function body(request:Request){requireOrigin(request);if(!(request.headers.get('content-type')||'').includes('application/json'))throw new AppError(415,'Định dạng không hợp lệ.');let data;try{data=JSON.parse(new TextDecoder().decode(await boundedBytes(request,100000)))}catch(e){if(e instanceof Error&&e.message==='body_too_large')throw new AppError(413,'Nội dung quá lớn.');throw new AppError(400,'Nội dung không hợp lệ.')}if(!data||typeof data!=='object'||Array.isArray(data))throw new AppError(400,'Nội dung không hợp lệ.');return data as Record<string,unknown>}
 const str=(v:unknown)=>typeof v==='string'?v.trim():'';
