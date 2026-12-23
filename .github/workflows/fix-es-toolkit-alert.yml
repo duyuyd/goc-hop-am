@@ -6,6 +6,7 @@ on:
     paths:
       - "package.json"
       - "package-lock.json"
+      - ".github/workflows/fix-es-toolkit-alert.yml"
   workflow_dispatch:
 
 permissions:
@@ -14,7 +15,7 @@ permissions:
 jobs:
   update-lockfile:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,31 +23,28 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: npm
-      - name: Regenerate lockfile using safe override
+      - name: Regenerate and verify lockfile
         run: |
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-      - name: Verify vulnerable package is removed
-        run: |
           node --input-type=module <<'JS'
           import { readFileSync } from "node:fs";
           const lock = JSON.parse(readFileSync("package-lock.json", "utf8"));
           const entry = lock.packages?.["node_modules/es-toolkit"];
-          if (!entry) throw new Error("es-toolkit is missing from package-lock.json");
+          if (!entry) throw new Error("es-toolkit missing from lockfile");
           console.log("Resolved es-toolkit:", entry.version);
           const [major, minor, patch] = entry.version.split(".").map(Number);
           if (major < 1 || (major === 1 && (minor < 53 || (minor === 53 && patch < 1)))) {
             throw new Error("Vulnerable es-toolkit version remains: " + entry.version);
           }
           JS
-      - name: Commit regenerated lockfile
+      - name: Commit lockfile
         run: |
           if git diff --quiet -- package-lock.json; then
-            echo "package-lock.json is already current"
+            echo "Lockfile already synchronized"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package-lock.json
-          git commit -m "fix(security): update es-toolkit lockfile"
+          git commit -m "fix(security): synchronize es-toolkit lockfile"
           git push
