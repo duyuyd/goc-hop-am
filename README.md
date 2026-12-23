@@ -1,5 +1,10 @@
 # Góc Hợp Âm
 
+**Website:** https://gochopam.pages.dev  ·  **Mã nguồn:** https://github.com/duyuyd/goc-hop-am
+
+Thư viện hợp âm và Thánh Ca tiếng Việt miễn phí: tra cứu bài hát, tìm theo ca sĩ/nhạc sĩ, chuyển tông, tự cuộn lời và theo dõi YouTube khi tập hát. Hỗ trợ sử dụng trên điện thoại Android và trình duyệt.
+
+
 **Người phát triển: NPT Duy.**
 
 A Vietnamese chord library with an independent visual shell, member accounts and a protected administrator area.
