@@ -19,7 +19,8 @@ export async function GET(request: Request) {
   if (!response.ok) return new Response('Không tải được danh mục Thánh Ca.', {status:response.status,headers:{'Content-Type':'text/plain; charset=utf-8'}});
   const payload = await response.json() as {total:number;page:number;limit:number;data:Array<{title:string;author?:string;slug:string;source_url:string;lyrics:string;chords:string;rights_status:string}>;hasMore:boolean;query:string};
   if (request.headers.get('accept')?.includes('application/json')) return Response.json(payload,{headers:{'Cache-Control':'no-store'}});
-  const canonical = new URL('/thanh-ca', url); if(url.searchParams.has('page')||url.searchParams.has('q')) canonical.search='';
+  const canonical = new URL('/thanh-ca', url);
+  if (url.searchParams.has('page') || url.searchParams.has('q')) canonical.search = '';
   const genreLinks = GENRES.map(genre => '<a href="'+esc(genre.href || '/kham-pha/?genre='+genre.id)+'">'+esc(genre.name)+'</a>').join('');
   const cards = payload.data.map(hymn => '<article class="hymn-card"><h2>'+esc(hymn.title)+'</h2><p>'+esc(hymn.author||'Chưa rõ tác giả')+'</p><a href="/thanh-ca/'+encodeURIComponent(hymn.slug)+'">Mở bài</a></article>').join('');
   const pageDescription = payload.data.length
