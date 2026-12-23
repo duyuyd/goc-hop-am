@@ -42,7 +42,10 @@ for(const path of Object.keys(publicPages)){
   if(path!=='/')assert.ok(!result.includes('google-site-verification'));
 }
 const xml=sitemap('https://goc.example/sitemap.xml');
-assert.equal((xml.match(/<url>/g)||[]).length,6);
+assert.equal((xml.match(/<url>/g)||[]).length,Object.keys(publicPages).length);
+assert.equal(new Set([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>match[1])).size,Object.keys(publicPages).length);
+assert.ok(xml.includes('https://goc.example/thanh-ca'));
+assert.ok(xml.includes('https://goc.example/chord-chart'));
 const sitemapUrls=[...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>new URL(match[1]).href);
 assert.ok(sitemapUrls.includes(new URL('/gioi-thieu','https://goc.example').href));
 assert.ok(sitemapUrls.includes(new URL('/ung-dung/','https://goc.example').href));
