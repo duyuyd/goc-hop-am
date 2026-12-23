@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Bảng điều khiển chẩn đoán sitemap và lập chỉ mục Google cho Góc Hợp Âm.">
+<title>Chẩn đoán & khắc phục lỗi GSC | Góc Hợp Âm</title>
+<style>
+:root{color-scheme:light;--bg:#f5f5f4;--panel:#fff;--ink:#292524;--muted:#78716c;--line:#e7e5e4;--teal:#0f766e;--amber:#b45309;--red:#b91c1c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:#134e4a;color:#fff;padding:28px max(20px,calc((100% - 1080px)/2))}
+header h1{margin:0 0 6px;font-size:clamp(24px,4vw,34px)}header p{margin:0;color:#ccfbf1}
+main{max-width:1080px;margin:auto;padding:22px 18px 60px}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}nav a{padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);text-decoration:none}
+nav a:hover{border-color:var(--teal);color:var(--teal)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.card,section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin:0 0 15px}
+.metric strong{display:block;font-size:30px;color:var(--teal)}.metric span,.muted{color:var(--muted)}
+h2{font-size:22px;margin:4px 0 12px}h3{font-size:17px;margin:12px 0 6px}
+.warn{border-left:4px solid var(--amber);padding:12px 14px;background:#fffbeb;border-radius:6px}
+.danger{border-left:4px solid var(--red);padding:12px 14px;background:#fef2f2;border-radius:6px}
+.ok{color:var(--teal);font-weight:600}
+table{width:100%;border-collapse:collapse;display:block;overflow-x:auto}td,th{text-align:left;padding:10px;border-bottom:1px solid var(--line);white-space:nowrap}
+code,pre{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}pre{background:#1c1917;color:#fafaf9;padding:14px;border-radius:10px;overflow:auto;font-size:13px}
+button{border:0;background:var(--teal);color:white;border-radius:8px;padding:9px 12px;font:inherit;cursor:pointer}button.secondary{background:#e7e5e4;color:var(--ink)}
+.check{display:flex;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}input[type=checkbox]{width:19px;height:19px;accent-color:var(--teal);flex:none}
+.progress{height:10px;background:#e7e5e4;border-radius:20px;overflow:hidden}.progress>div{height:100%;background:var(--teal);width:0;transition:width .2s}
+footer{color:var(--muted);font-size:13px;margin-top:20px}
+@media(max-width:600px){header{padding:22px 18px}main{padding:16px 12px 40px}.card,section{padding:14px}}
+</style>
+</head>
+<body>
+<header><h1>Chẩn đoán & khắc phục lỗi GSC</h1><p>Góc Hợp Âm · Bảng điều khiển kiểm chứng sitemap và khả năng lập chỉ mục</p></header>
+<main>
+<nav><a href="#overview">Tổng quan</a><a href="#diagnosis">Chẩn đoán</a><a href="#cloudflare">Cloudflare</a><a href="#architecture">Sitemap</a><a href="#roadmap">Lộ trình</a></nav>
+<section id="overview"><h2>1. Tổng quan</h2>
+<div class="grid">
+<div class="card metric"><span>Số bài giao diện báo cáo</span><strong>50.906</strong><span>Không đồng nghĩa với số URL indexable.</span></div>
+<div class="card metric"><span>Trang được GSC báo đã index</span><strong>1</strong><span>Số liệu trong báo cáo người dùng cung cấp.</span></div>
+<div class="card metric"><span>Sitemap trong báo cáo GSC</span><strong style="color:var(--red)">Không đọc được</strong><span>Loại: Không xác định.</span></div>
+<div class="card metric"><span>Trang công khai trong mã hiện hành</span><strong>8</strong><span>Hàm sitemap hiện sinh từ publicPages.</span></div>
+</div>
+<div class="warn"><b>Phát hiện cần ưu tiên:</b> Mã nguồn <code>lib/search-metadata.mjs</code> tạo sitemap từ 8 route công khai, không truy vấn 50.906 bài hát. Không tạo shard bài hát trước khi xác nhận URL canonical và route chi tiết thực tế.</div>
+</section>
+<section id="diagnosis"><h2>2. Chẩn đoán nguyên nhân</h2>
+<h3>Nhóm A — Phản hồi HTTP/XML</h3><p>Kiểm tra HTTP status, redirect, Content-Type và raw body. Lỗi SPA fallback có thể trả HTML với status 200; status 200 một mình chưa chứng minh XML hợp lệ.</p>
+<h3>Nhóm B — Hàng chờ Search Console</h3><p>Trạng thái pending chỉ được kết luận khi có dữ liệu GSC/Search Console API. Báo cáo cộng đồng không chứng minh đây là nguyên nhân của website này.</p>
+<h3>Nhóm C — Liên kết nội bộ</h3><p>Kiểm tra HTML ban đầu có thẻ liên kết crawlable <code>&lt;a href&gt;</code> tới URL bài hát hay không. Ô tìm kiếm client-side không thay thế được một cấu trúc liên kết nội bộ rõ ràng.</p>
+<div class="danger"><b>Chưa xác minh:</b> Không thể kết luận sitemap đang trả HTML, vượt giới hạn 50.000 URL hoặc bị kẹt pending cho đến khi có dữ liệu HTTP/GSC trực tiếp.</div>
+</section>
+<section id="cloudflare"><h2>3. Hạ tầng Cloudflare Pages</h2><p>Các giới hạn gói, CPU, RAM và số tệp phải đối chiếu tài liệu Cloudflare hiện hành trước khi quyết định kiến trúc. Không nâng cấp gói hoặc chuyển hạ tầng chỉ dựa trên các bảng ước tính trong báo cáo.</p>
+<table><thead><tr><th>Hạng mục</th><th>Việc cần xác minh</th></tr></thead><tbody>
+<tr><td>Static assets</td><td>Số tệp và kích thước bản build thực tế</td></tr><tr><td>Pages Functions</td><td>Giới hạn runtime và thời gian xử lý hiện áp dụng</td></tr><tr><td>Headers</td><td>Content-Type response của từng XML</td></tr><tr><td>WAF / Googlebot</td><td>Chỉ kiểm tra nếu có zone/domain và log phù hợp</td></tr></tbody></table>
+</section>
+<section id="architecture"><h2>4. Kiến trúc Sitemap</h2>
+<p>Thiết kế index + shard chỉ phù hợp khi đã xác định được các URL bài hát riêng biệt, công khai, canonical và indexable.</p>
+<pre>&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"&gt;
+  &lt;sitemap&gt;
+    &lt;loc&gt;https://gochopam.pages.dev/sitemap-pages.xml&lt;/loc&gt;
+  &lt;/sitemap&gt;
+  &lt;!-- Chỉ thêm sitemap-songs-N.xml sau khi kiểm kê URL thật --&gt;
+&lt;/sitemapindex&gt;</pre>
+<div class="warn">Không gắn ngày <code>lastmod</code> giả. Chỉ xuất URL HTTPS canonical trả 200, không noindex, không bị robots.txt chặn; loại URL API, đăng nhập, quản trị và URL trùng.</div>
+</section>
+<section id="roadmap"><h2>5. Lộ trình kiểm tra và khắc phục</h2>
+<p class="muted">Đánh dấu từng bước khi đã có bằng chứng thực hiện. Tiến độ được lưu trong trình duyệt hiện tại.</p>
+<div class="progress"><div id="bar"></div></div><p id="count" class="ok">0/5 bước hoàn thành</p>
+<div id="checks"></div>
+<button id="reset" class="secondary" type="button">Đặt lại checklist</button>
+<h3>Lệnh kiểm tra HTTP (chạy trong môi trường có curl)</h3>
+<pre>curl -sS -D headers.txt -o sitemap-body.xml \
+  -A "Googlebot/2.1 (+http://www.google.com/bot.html)" \
+  "https://gochopam.pages.dev/sitemap.xml"
+cat headers.txt
+head -n 20 sitemap-body.xml
+wc -c sitemap-body.xml</pre>
+<h3>Điều kiện nghiệm thu</h3><p>200 trực tiếp; không redirect bất thường; Content-Type XML; parse XML thành công; URL trong sitemap khớp canonical và trả 200; kiểm tra API catalog/reader và YouTube không bị ảnh hưởng sau mọi thay đổi được duyệt.</p>
+</section>
+<footer>Tài liệu tương tác tạo từ báo cáo được cung cấp và đối chiếu với cấu trúc mã nguồn đã đọc. Đây là công cụ chẩn đoán; không tự kết nối GSC, Cloudflare hoặc ghi dữ liệu. Không có thay đổi production được thực hiện.</footer>
+</main>
+<script>
+const tasks=[
+"Kiểm tra raw response /sitemap.xml: status, redirect, Content-Type và body.",
+"Parse XML, đếm URL thực tế và đối chiếu với robots.txt.",
+"Đọc route bài hát và API catalog/reader ở chế độ chỉ đọc; xác minh URL canonical.",
+"Kiểm tra mẫu trang bài hát: 200, canonical, robots, nội dung và liên kết HTML.",
+"Chốt sitemap dựa trên URL thật; chỉ triển khai sau khi có backup, phê duyệt và kiểm thử."
+];
+const key="gha-gsc-checklist-v1";
+const host=document.getElementById("checks");
+let done=[];try{done=JSON.parse(localStorage.getItem(key)||"[]")}catch{}
+function render(){host.innerHTML="";tasks.forEach((t,i)=>{const label=document.createElement("label");label.className="check";const input=document.createElement("input");input.type="checkbox";input.checked=done.includes(i);input.addEventListener("change",()=>{done=input.checked?[...done,i]:done.filter(x=>x!==i);localStorage.setItem(key,JSON.stringify(done));render()});const span=document.createElement("span");span.textContent=t;label.append(input,span);host.append(label)});document.getElementById("bar").style.width=(done.length/tasks.length*100)+"%";document.getElementById("count").textContent=done.length+"/5 bước hoàn thành"}
+document.getElementById("reset").addEventListener("click",()=>{done=[];localStorage.removeItem(key);render()});render();
+</script>
+</body></html>
