@@ -1,0 +1,168 @@
+name: Goc Hop Am - encrypted data backup
+
+on:
+  schedule:
+    # 04:30 Asia/Ho_Chi_Minh; D1 export can briefly make the source DB unavailable.
+    - cron: '30 21 * * *'
+  workflow_dispatch:
+    inputs:
+      confirm_backup:
+        description: 'Run a read-only production export and upload an encrypted backup'
+        required: true
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - 'scripts/data_backup.py'
+      - 'tests/test_data_backup.py'
+      - '.github/workflows/encrypted-data-backup.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: goc-hop-am-encrypted-backup
+  cancel-in-progress: false
+
+jobs:
+  backup-tests:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test backup safety helpers without production credentials
+        run: |
+          python -m py_compile scripts/data_backup.py
+          python -m unittest discover -s tests -p 'test_data_backup.py' -v
+
+  backup:
+    # Schedule remains inert until the owner enables DATA_BACKUP_ENABLED after
+    # configuring and testing the independent destination and credentials.
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      vars.PRODUCTION_BACKUP_SOURCE_VERIFIED == 'true' &&
+      ((github.event_name == 'schedule' && vars.DATA_BACKUP_ENABLED == 'true') ||
+      (github.event_name == 'workflow_dispatch' && inputs.confirm_backup == true))
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      CF_ACCOUNT_ID: ${{ vars.CF_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CF_ACCOUNT_ID }}
+      D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
+      D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
+      R2_SOURCE_BUCKET: ${{ vars.R2_SOURCE_BUCKET }}
+      R2_SOURCE_ACCESS_KEY_ID: ${{ secrets.R2_SOURCE_ACCESS_KEY_ID }}
+      R2_SOURCE_SECRET_ACCESS_KEY: ${{ secrets.R2_SOURCE_SECRET_ACCESS_KEY }}
+      BACKUP_S3_ENDPOINT: ${{ vars.BACKUP_S3_ENDPOINT }}
+      BACKUP_S3_BUCKET: ${{ vars.BACKUP_S3_BUCKET }}
+      BACKUP_S3_REGION: ${{ vars.BACKUP_S3_REGION || 'auto' }}
+      BACKUP_S3_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+      BACKUP_S3_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+      BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+    steps:
+      - name: Checkout exact source revision
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Validate configuration without displaying secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in CF_ACCOUNT_ID CLOUDFLARE_API_TOKEN D1_DATABASE_NAME D1_DATABASE_ID; do
+            test -n "${!name:-}" || { echo "::error::Missing required setting: $name"; exit 1; }
+          done
+          python -m pip install --disable-pip-version-check 'boto3>=1.34,<2'
+          python scripts/data_backup.py validate
+
+      - name: Install Wrangler and age
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --global wrangler@4.120.0
+          sudo apt-get update -qq
+          sudo apt-get install -y age
+
+      - name: Create temporary Wrangler config for the existing D1 binding
+        env:
+          D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
+          D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
+        run: |
+          python - <<'PY'
+          import json, os
+          config = {
+              "name": "goc-hop-am-backup-export",
+              "account_id": os.environ["CF_ACCOUNT_ID"],
+              "compatibility_date": "2026-12-03",
+              "d1_databases": [{
+                  "binding": "DB",
+                  "database_name": os.environ["D1_DATABASE_NAME"],
+                  "database_id": os.environ["D1_DATABASE_ID"]
+              }]
+          }
+          with open(os.path.join(os.environ["RUNNER_TEMP"], "wrangler.backup.jsonc"), "w", encoding="utf-8") as f:
+              json.dump(config, f)
+          PY
+
+      - name: Export existing production D1 (read-only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          wrangler d1 export "$D1_DATABASE_NAME" \
+            --remote \
+            --config "$RUNNER_TEMP/wrangler.backup.jsonc" \
+            --output "$RUNNER_TEMP/goc-hop-am-d1.sql" \
+            --skip-confirmation
+          test -s "$RUNNER_TEMP/goc-hop-am-d1.sql"
+          test "$(wc -c < "$RUNNER_TEMP/goc-hop-am-d1.sql")" -gt 100
+
+      - name: Download complete current R2 bucket and package repo sheet catalogs
+        run: |
+          python scripts/data_backup.py package \
+            --repo . \
+            --d1-export "$RUNNER_TEMP/goc-hop-am-d1.sql" \
+            --output "$RUNNER_TEMP/goc-hop-am.tar.gz"
+
+      - name: Encrypt archive to the owner's offline age recipient
+        shell: bash
+        run: |
+          set -euo pipefail
+          age -r "$BACKUP_AGE_RECIPIENT" \
+            -o "$RUNNER_TEMP/goc-hop-am.tar.gz.age" \
+            "$RUNNER_TEMP/goc-hop-am.tar.gz"
+          test -s "$RUNNER_TEMP/goc-hop-am.tar.gz.age"
+          rm -f "$RUNNER_TEMP/goc-hop-am.tar.gz" "$RUNNER_TEMP/goc-hop-am-d1.sql"
+
+      - name: Upload to independent S3-compatible storage and read back for verification
+        run: |
+          python scripts/data_backup.py upload \
+            --archive "$RUNNER_TEMP/goc-hop-am.tar.gz.age" \
+            --commit "$GITHUB_SHA"
+
+      - name: Publish non-sensitive backup receipt
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Goc Hop Am - encrypted data backup"
+            echo
+            echo "- Source revision: $GITHUB_SHA"
+            echo "- Workflow result: ${{ job.status }}"
+            echo "- The encrypted object is stored outside the source R2 endpoint."
+            echo "- No source D1 rows, R2 objects, credentials or encryption keys are attached to this public workflow run."
+            echo "- This workflow has no delete/prune operation."
+            echo
+            echo "A green run means the destination object was read back and its SHA-256 matched. A restore rehearsal is still required before claiming recoverability."
+          } >> "$GITHUB_STEP_SUMMARY"
