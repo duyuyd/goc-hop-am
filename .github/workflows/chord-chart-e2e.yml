@@ -32,13 +32,30 @@ jobs:
           npm install --no-save playwright@1.65.1 --no-audit --no-fund
           npx playwright install --with-deps chromium
       - name: Launch local app
+        env:
+          SITES_RUNTIME_ROOT: /tmp/goc-hop-am-e2e-runtime
+          WRANGLER_SEND_METRICS: 'false'
+          WRANGLER_WRITE_LOGS: 'false'
         run: |
-          npm run dev > dev.log 2>&1 &
+          mkdir -p "$SITES_RUNTIME_ROOT"
+          # Keep the browser test isolated from the production Wrangler config:
+          # the full dev command starts Miniflare, which currently rejects the
+          # repository's future compatibility_date on this runner's workerd.
+          npx vite dev --host 127.0.0.1 --port 5173 --strictPort > dev.log 2>&1 &
           echo $! > dev.pid
           for i in $(seq 1 75); do
-            if curl -fsS http://127.0.0.1:5173/ >/dev/null; then exit 0; fi
+            if curl -fsS http://127.0.0.1:5173/ >/dev/null; then
+              echo "Local Vite app is ready on 127.0.0.1:5173"
+              exit 0
+            fi
+            if ! kill -0 "$(cat dev.pid)" 2>/dev/null; then
+              echo "Vite exited before becoming ready"
+              cat dev.log
+              exit 1
+            fi
             sleep 2
           done
+          echo "Timed out waiting for local Vite app"
           cat dev.log
           exit 1
       - name: Verify real chord chart and record video
